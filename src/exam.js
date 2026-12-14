@@ -40,7 +40,7 @@ export function examRunner(ctx,a,{attempt,finish}){
  area.append(el('h3',resume?'Tenés un examen en curso':'Antes de comenzar'),rules(a));
  if(resume&&attempt.deadline)area.append(el('p','Tu intento vence el '+dateTime(attempt.deadline)+'.','exam-warning'));
  area.append(start);
- if(teacher)area.append(el('p','Como docente podés probarlo: no se guarda nota ni se registran incidentes.','muted'));
+ if(teacher||ctx.preview)area.append(el('p','Modo de prueba: las advertencias, el bloqueo y la entrega automática funcionan igual que para un estudiante, pero no se guardan.','muted'));
  start.onclick=async()=>{
    if(!resume&&!teacher&&!confirm('¿Comenzar el examen ahora? El tiempo empieza a correr y no se puede pausar.'))return;
    start.disabled=true;
@@ -56,6 +56,8 @@ export function examRunner(ctx,a,{attempt,finish}){
    const deadline=session.deadline?Date.parse(session.deadline):null;
    const rand=seeded(user.id+':'+a.id),qOrder=order(n,rand,a.shuffle_items),oOrder=items.map(q=>order(q.options.length,rand,a.shuffle_items));
    const store='exam:'+user.id+':'+a.id,answers=JSON.parse(localStorage.getItem(store)||'{}');
+   // Sin intento real en el servidor (docente o vista rápida) las advertencias se cuentan acá.
+   const local=teacher||!!ctx.preview||!!session.preview;
    let incidents=session.incidents||0,lastIncident={},sent=false,asking=false;
    const stop=new AbortController(),on=(t,ev,fn)=>t.addEventListener(ev,fn,{signal:stop.signal});
 
@@ -127,12 +129,12 @@ export function examRunner(ctx,a,{attempt,finish}){
    async function incident(kind,text){
      if(sent||Date.now()-(lastIncident[kind]||0)<1500)return;lastIncident[kind]=Date.now();
      let limit=a.max_incidents;
-     if(!teacher){try{const r=await read(db.rpc('log_exam_event',{aid:a.id,what:kind}));incidents=r.incidents;limit=r.limit}catch{incidents++}}
+     if(!local){try{const r=await read(db.rpc('log_exam_event',{aid:a.id,what:kind}));incidents=Math.max(r.incidents||0,incidents+1);limit=r.limit??limit}catch{incidents++}}
      else incidents++;
      flags.textContent='⚠ '+incidents+(limit?' / '+limit:'');
      warn.textContent=text+(limit?' Advertencia '+incidents+' de '+limit+'.':' Quedó registrado.');
      warn.classList.remove('show');void warn.offsetWidth;warn.classList.add('show');
-     if(limit&&incidents>=limit&&!teacher)send('Se alcanzó el máximo de incidentes: el examen se entregó automáticamente.');
+     if(limit&&incidents>=limit)send('Se alcanzó el máximo de incidentes: el examen se entregó automáticamente.');
    }
    if(incidents)flags.textContent='⚠ '+incidents+(a.max_incidents?' / '+a.max_incidents:'');
    on(document,'visibilitychange',()=>{if(document.hidden)leave('pestaña','Saliste de la pestaña del examen.')});
@@ -174,10 +176,10 @@ export function examRunner(ctx,a,{attempt,finish}){
      if(awaySince==null){
        awaySince=Date.now();
        incident(kind,text);
-       if(maxAway!=null&&!teacher){
+       if(maxAway!=null){
          const left=Math.max(0,maxAway-awayTotal/1000);
          clearTimeout(awayTimer);
-         awayTimer=setTimeout(async()=>{await db.rpc('log_exam_event',{aid:a.id,what:'fuera:'+Math.round(maxAway-awayTotal/1000)+'s'}).catch(()=>{});send('Estuviste fuera del examen más tiempo del permitido: se entregó automáticamente.')},left*1000);
+         awayTimer=setTimeout(async()=>{if(!local)await read(db.rpc('log_exam_event',{aid:a.id,what:'fuera:'+Math.round(maxAway-awayTotal/1000)+'s'})).catch(()=>{});send('Estuviste fuera del examen más tiempo del permitido: se entregó automáticamente.')},left*1000);
          if(left===0)send('Saliste del examen: se entregó automáticamente.');
        }
      }
@@ -186,8 +188,8 @@ export function examRunner(ctx,a,{attempt,finish}){
    function back(){
      if(awaySince==null||sent)return;
      const secs=Math.round((Date.now()-awaySince)/1000);awayTotal+=Date.now()-awaySince;awaySince=null;clearTimeout(awayTimer);
-     if(secs>=3&&!teacher)db.rpc('log_exam_event',{aid:a.id,what:'fuera:'+secs+'s'}).then(r=>{if(r.data){incidents=r.data.incidents;flags.textContent='⚠ '+incidents+(r.data.limit?' / '+r.data.limit:'')}},()=>{});
-     if(maxAway!=null&&!teacher&&awayTotal/1000>maxAway)return send('Estuviste fuera del examen más tiempo del permitido: se entregó automáticamente.');
+     if(secs>=3&&!local)read(db.rpc('log_exam_event',{aid:a.id,what:'fuera:'+secs+'s'})).catch(()=>{});
+     if(maxAway!=null&&awayTotal/1000>maxAway)return send('Estuviste fuera del examen más tiempo del permitido: se entregó automáticamente.');
      shieldText.textContent='Estuviste '+secs+' s fuera del examen'+(maxAway?' (en total '+Math.round(awayTotal/1000)+' de '+maxAway+' s permitidos)':'')+'. Quedó registrado para tu docente.';
      shieldTitle.textContent='Volviste al examen';
    }
@@ -203,7 +205,7 @@ export function examRunner(ctx,a,{attempt,finish}){
    },400);
    on(window,'focus',back);
    // Varias pantallas conectadas (Chrome/Edge lo informan): se avisa y se registra una vez.
-   if(screen.isExtended&&!teacher){incident('monitores','Tenés más de una pantalla conectada. Quedó registrado: usá solo esta pantalla.')}
+   if(screen.isExtended){incident('monitores','Tenés más de una pantalla conectada. Quedó registrado: usá solo esta pantalla.')}
    if(a.require_fullscreen&&!teacher&&!document.fullscreenElement){
      const again=el('button','Volver a pantalla completa');again.type='button';
      again.onclick=()=>document.documentElement.requestFullscreen?.();
