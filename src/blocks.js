@@ -586,6 +586,8 @@ export function blockEditor(ctx,initial,{only,kinds}={}){
  if(localStorage.getItem('bx-split')==='1')setSplit(true,false);
  return {
    node:root,
+   /** Tipos de bloque cargados (sin validar), p. ej. para sugerir instrucciones. */
+   types(){const t=[];walk(tree,b=>{if(QUIZ.has(b.t)&&!b.prompt?.trim()&&!(b.text||'').trim())return;t.push(b.t)});return t},
    async value(){
      if(pending.size){message('Esperando que terminen de subir los archivos…');await Promise.all(pending)}
      const out=clean(structuredClone(tree));

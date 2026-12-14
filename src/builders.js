@@ -74,9 +74,78 @@ function examFields(a){
  return box;
 }
 /** Campos comunes a todas las actividades. */
+// Instrucciones de evaluaciones: texto libre + indicaciones listas para sumar con un desplegable.
+const HINTS=[
+ ['Según el tipo de pregunta',[
+   'Seleccione la respuesta correcta.',
+   'Seleccione la o las respuestas correctas.',
+   'Indique si cada afirmación es verdadera o falsa.',
+   'Elija la imagen correcta.',
+   'Complete la frase correctamente.'
+ ]],
+ ['Al responder',[
+   'Lea atentamente cada pregunta antes de responder.',
+   'Responda todas las preguntas.',
+   'Las preguntas sin responder cuentan como incorrectas.',
+   'Todas las preguntas valen lo mismo.',
+   'En las preguntas para completar no importan mayúsculas ni tildes.',
+   'Puede revisar y cambiar sus respuestas antes de entregar.',
+   'Al terminar, presione «Entregar».'
+ ]],
+ ['Condiciones',[
+   'Trabaje de forma individual.',
+   'Puede usar material de consulta.',
+   'No puede usar material de consulta.',
+   'No salga de la pantalla del examen: las salidas quedan registradas.',
+   'Si se le corta la conexión, vuelva a entrar: sus respuestas se guardan.'
+ ]]
+];
+const TYPE_HINT={q1:0,qm:1,qtf:2,qimg:3,qfill:4};
+/** Arma un texto de instrucciones según las preguntas cargadas y la configuración del examen. */
+function suggestInstructions(types,f,kind){
+ const lines=[],t=new Set(types||[]);
+ for(const [k,i] of Object.entries(TYPE_HINT))if(t.has(k))lines.push(HINTS[0][1][i]);
+ if(!lines.length)lines.push(HINTS[0][1][0]);
+ lines.push('Lea atentamente cada pregunta antes de responder.');
+ const e=f?.elements||{};
+ if(kind==='exam'){
+   const n=Number(e.time_limit?.value);if(n)lines.push('Tiene '+n+' minutos para resolverlo. El tiempo corre desde que comienza, aunque cierre la página.');
+   const draw=Number(e.draw_count?.value);if(draw)lines.push('Cada estudiante recibe '+draw+' preguntas elegidas al azar.');
+   lines.push('Las preguntas sin responder cuentan como incorrectas.');
+   if(e.lockdown?.checked||e.require_fullscreen?.checked||Number(e.max_incidents?.value))lines.push('No salga de la pantalla del examen: las salidas quedan registradas.');
+   const inc=Number(e.max_incidents?.value);if(inc)lines.push('Si sale '+inc+(inc===1?' vez':' veces')+', el examen se entrega automáticamente.');
+   const r=Number(e.retakes?.value);if(r)lines.push('Si no aprueba, tiene '+r+(r===1?' recuperatorio':' recuperatorios')+'. Se conserva la mejor nota.');
+ }else lines.push('Puede intentarlo las veces que quiera: se conserva la mejor nota.');
+ if(t.has('qfill'))lines.push('En las preguntas para completar no importan mayúsculas ni tildes.');
+ lines.push('Al terminar, presione «Entregar».');
+ return lines.join('\n');
+}
+function instructionsField(ctx,a,kind,label){
+ const wrap=el('div',null,'instr-field');
+ const area=field('body',label,'textarea',a?.body,{required:true,maxLength:4000});
+ const ta=area.querySelector('textarea');ta.rows=4;ta.placeholder='Escribí lo que quieras, o sumá indicaciones con el desplegable.';
+ const tools=el('div',null,'instr-tools');
+ const pick=el('select',null,'instr-pick');pick.setAttribute('aria-label','Agregar una indicación lista');
+ const first=el('option','＋ Agregar una indicación…');first.value='';pick.append(first);
+ for(const [g,list] of HINTS){const og=el('optgroup');og.label=g;for(const t of list){const o=el('option',t);o.value=t;og.append(o)}pick.append(og)}
+ const add=text=>{const cur=ta.value.replace(/\s+$/,'');if(cur.split('\n').includes(text))return message('Esa indicación ya está.');ta.value=(cur?cur+'\n':'')+text;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus()};
+ pick.onchange=()=>{if(pick.value)add(pick.value);pick.value=''};
+ const auto=el('button','✨ Armar según las preguntas y la configuración','instr-auto');auto.type='button';
+ auto.onclick=()=>{
+   const text=suggestInstructions(ctx.quizTypes?.(),wrap.closest('form'),kind);
+   if(ta.value.trim()&&!confirm('¿Reemplazar las instrucciones actuales por las sugeridas?'))return;
+   ta.value=text;ta.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ const clear=el('button','Borrar','link-button');clear.type='button';clear.onclick=()=>{ta.value='';ta.focus()};
+ tools.append(pick,auto,clear);
+ wrap.append(area,tools,el('small','Las indicaciones se pueden editar después de agregarlas.','hint'));
+ return wrap;
+}
+
 function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true,blocks=null}={}){
  const fields=[unitField(ctx,a?.module||ctx.unit),field('title','Título','text',a?.title,{maxLength:160})];
  if(blocks){const w=el('div',null,'bx-field');w.append(el('span','Contenido','bx-field-label'),blocks.node);fields.push(w)}
+ else if(kind==='exam'||kind==='practice'||body==='Instrucciones')fields.push(instructionsField(ctx,a,kind,'Instrucciones'));
  else fields.push(field('body',body,'textarea',a?.body,{required:bodyRequired}));
  if(kind==='assignment'||kind==='any'){
    const due=field('due_at','Fecha límite de entrega','datetime-local',localInput(a?.due_at),{required:false,hint:'Después de esta fecha no se aceptan entregas.'});
@@ -140,6 +209,7 @@ export function testBuilder(ctx,mode,a){
  // El ejercicio guiado (una pregunta por paso) solo admite opción única y verdadero o falso.
  const kinds=mode==='exercise'?['q1','qtf']:null;
  const make=initial=>{editor=blockEditor(ctx,initial,{only:'quiz',kinds});slot.replaceChildren(editor.node)};
+ ctx.quizTypes=()=>editor?.types()||[];
  const items=async()=>{if(!editor)throw Error('Esperá a que carguen las preguntas.');return (await editor.value()).filter(b=>QUIZ.has(b.t)).map((b,i)=>toItem(b,i+1))};
  const save=(rpc,args)=>read(ctx.db.rpc(rpc,args)).catch(e=>{if(args.items.some(q=>q.type!=='single'||q.option_images))throw Error(e.message+' · Si todavía no corriste la migración 018_question_types.sql en Supabase, corréla primero: sin ella solo se guardan preguntas de opción única.');throw e});
  if(a){

@@ -159,6 +159,8 @@ Todas admiten una imagen en el enunciado y una explicación que se muestra al co
 - **En una lección** son preguntas de repaso: el alumnado toca «Comprobar», ve si acertó y la explicación. No cuentan para la nota.
 - **En autoevaluaciones y exámenes**, las preguntas se arman con el mismo editor (solo con el grupo Preguntas). Las respuestas correctas se guardan aparte y se corrige en el servidor. El ejercicio guiado admite opción única y verdadero o falso.
 
+**Instrucciones de exámenes y autoevaluaciones:** se escriben libremente. Un desplegable suma indicaciones listas: por tipo de pregunta («Seleccione la respuesta correcta.», «Seleccione la o las respuestas correctas.», «Complete la frase correctamente.», etc.), al responder y condiciones. El botón «✨ Armar según las preguntas y la configuración» redacta todo a partir de los tipos de pregunta cargados y de lo configurado: tiempo, banco de preguntas, incidentes y recuperatorios.
+
 Antes de usarlas, corré `supabase/migrations/018_question_types.sql`. La migración agrega `evaluate_answers` y amplía `split_items`. `evaluate_test` sigue funcionando para lo ya publicado. Sin la migración solo se guardan preguntas de opción única.
 
 ## Edición del curso desde el recorrido (docente)

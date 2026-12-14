@@ -898,3 +898,10 @@ summary.fold-with-icon{list-style:none}
 }
 .bx-editor .bx-body .bx-qcorrect input,.bx-editor .bx-body .bx-check input{width:20px;height:20px;min-width:20px;flex:none;margin:0;padding:0}
 .q-field input[type=radio],.q-field input[type=checkbox]{width:20px;height:20px;flex:none}
+/* Instrucciones de evaluaciones */
+.instr-field{display:grid;gap:8px}
+.instr-field>label{margin:0}
+.instr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.instr-pick{flex:1 1 220px;min-height:44px;max-width:100%;min-width:0}
+.instr-auto{min-height:44px;border:1px solid #9fc2b4;background:#eef7f2;color:#1f5f4e;font-weight:650}
+.instr-field .hint{margin:0}
