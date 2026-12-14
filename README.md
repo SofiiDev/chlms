@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` `supabase/migrations/009_retakes_intro_email.sql`, `supabase/migrations/010_step_lock.sql`, `011_certificates.sql`, `012_course_visits.sql`, `013_due_reminders.sql`, `014_forum_only.sql` y `015_question_bank.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` `supabase/migrations/009_retakes_intro_email.sql`, `supabase/migrations/010_step_lock.sql`, `011_certificates.sql`, `012_course_visits.sql`, `013_due_reminders.sql`, `014_forum_only.sql`, `015_question_bank.sql` y `016_lesson_blocks.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -102,6 +102,12 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
 - **Recordatorios (013):** cada 30 minutos se avisa (campana y, si está configurado, email) a quien no hizo una entrega o examen que cierra en las próximas 24 h. Hay un solo aviso por actividad. Necesita la extensión **pg_cron**: si la migración falla en `create extension`, activala en Database → Extensions y volvé a correrla. La hora del aviso usa la zona `timezone` de `app_config` (por defecto, Buenos Aires).
 - **Sin mensajes directos (014):** toda la comunicación es por el foro. Los mensajes viejos quedan guardados, pero no se pueden enviar nuevos.
 - **Banco de preguntas (015):** en el examen, «Banco de preguntas» indica cuántas preguntas recibe cada estudiante. Cada estudiante, y cada recuperatorio, recibe otra selección al azar, y se corrige solo lo que recibió.
+
+## Lecciones por bloques (migración 016)
+
+- **Editor por bloques:** lecciones y tareas se arman con bloques que se arrastran desde la barra (con mouse o con el dedo, desde el ícono ⠿) o se agregan tocándolos. Hay títulos, párrafos (con **negrita** y *cursiva*), listas, destacados, citas, imágenes, videos de YouTube, archivos, documentos de Drive y enlaces. Los bloques **Sección**, **Columnas** y **Desplegable** contienen otros bloques, hasta 3 niveles. Cada bloque tiene ↑ ↓ (también con las flechas del teclado sobre ⠿), duplicar y eliminar. «👁 Vista previa» muestra cómo lo ve el alumnado. Las lecciones viejas se convierten solas a bloques al editarlas.
+- **Documentos sin descargar:** los documentos de Drive se leen dentro de la lección, con botón de pantalla completa. Los PDF subidos se abren en un visor dentro del campus en computadoras; en el celular los abre el visor del sistema.
+- **Capturas en el celular:** ningún navegador puede bloquear ni detectar una captura de pantalla en el celular. Por eso el examen muestra una marca de agua con el nombre, el email y la hora del estudiante: cualquier captura que circule identifica quién la sacó y cuándo.
 
 ## Vista previa sin Supabase
 

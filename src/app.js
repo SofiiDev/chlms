@@ -10,6 +10,7 @@ import {forumView} from './forum.js';
 import {youtubePlayer,filePlayer,watched} from './player.js';
 import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
+import {renderBlocks,blockPaths,driveViewer,readInline} from './blocks.js';
 import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
 const certCode=new URLSearchParams(location.search).get('cert');
 
@@ -613,12 +614,14 @@ async function content(ctx){
      banner.append(el('span','↺ Estás repasando para «'+reviewing.title+'».'),btn('Volver al ejercicio',()=>{const back=reviewing.from;reviewing=null;open(back)},'primary'));
      viewer.append(banner);
    }
-   if(a.body)viewer.append(el('p',a.body,'activity-body'));
+   const lessonSlot=el('div');
+   if(a.blocks?.length)viewer.append(lessonSlot);else if(a.body)viewer.append(el('p',a.body,'activity-body'));
    if(a.due_at&&a.kind!=='exam')viewer.append(countdown(a.due_at,a.kind==='assignment'?'Entrega':'Cierre'));
    if(teacher&&a.available_at)viewer.append(el('small','🕒 Se publica para el alumnado el '+dateTime(a.available_at),'due-chip'));
    const imagePaths=[...(a.questions||[]).map(q=>q.image),...(a.cards||[]).map(x=>x.image)];
    const [images,files,material]=await Promise.all([signed(db,'course-images',imagePaths),signed(db,'submissions',answers.filter(s=>s.activity_id===a.id).map(s=>s.file_path)),
-     signed(db,'course-files',(a.attachments||[]).filter(x=>x.type==='file').map(x=>x.path))]);
+     signed(db,'course-files',[...(a.attachments||[]).filter(x=>x.type==='file').map(x=>x.path),...blockPaths(a.blocks).files])]);
+   const blockImages=a.blocks?.length?await signed(db,'course-images',blockPaths(a.blocks).images):new Map();
    // Videos que hay que ver completos antes de marcar la actividad.
    const watchKey=v=>user.id+':'+a.id+':'+v;
    const gated=[];
@@ -628,10 +631,12 @@ async function content(ctx){
    const protect=!teacher&&a.video_gate!==false;
    const target=gradable(a.kind)?reviewFor(a,ordered):null;
    const review=target&&!isLocked(target.id)?{title:target.title,open:()=>{reviewing={lesson:target.id,from:a.id,title:a.title};open(target.id)}}:null;
+   if(a.blocks?.length)lessonSlot.replaceWith(renderBlocks(a.blocks,{images:blockImages,files:material,video:id=>{const k=watchKey(id);if(protect)gated.push(k);return youtubePlayer(id,{key:k,title:a.title,locked:!teacher,onDone:onWatched})}}));
    if(a.resource_provider==='youtube'){
      const k=watchKey(a.resource_id);if(protect)gated.push(k);
      viewer.append(youtubePlayer(a.resource_id,{key:k,title:a.title,locked:!teacher,onDone:onWatched}));
-   }else if(a.resource_provider)viewer.append(externalMaterial(a));
+   }else if(a.resource_provider==='drive')viewer.append(driveViewer({ref:a,title:''}));
+   else if(a.resource_provider)viewer.append(externalMaterial(a));
    else if(a.kind==='video'&&a.video_path){
      const {signedUrl}=await read(db.storage.from('course-videos').createSignedUrl(a.video_path,14400));
      const k=watchKey(a.video_path);if(protect)gated.push(k);
@@ -650,7 +655,7 @@ async function content(ctx){
        const ext=(x.name.split('.').pop()||'').toLowerCase();
        link.append(el('span',ext==='pdf'?'📕':['doc','docx'].includes(ext)?'📘':['xls','xlsx','csv'].includes(ext)?'📗':['ppt','pptx'].includes(ext)?'📙':'📎','attachment-icon'),
          el('span',x.name,'attachment-name'),el('small',!x.size?'':x.size<1048576?Math.max(1,Math.round(x.size/1024))+' KB':(x.size/1048576).toFixed(1)+' MB'));
-       li.append(link);list.append(li);
+       readInline(link,x.name);li.append(link);list.append(li);
      }
      viewer.append(el('h4','Material para descargar'),list);
    }

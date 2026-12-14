@@ -4,6 +4,7 @@ import {el,box,card,fold,btn,field,form,read,localInput,toIso,upload,signed,file
 import {parseResource,resourceLinks} from './resources.js';
 import {drillNames,shuffle} from './drills.js';
 import {readable,unitOrder} from './progress.js';
+import {blockEditor,legacyBlocks,blocksText} from './blocks.js';
 
 export const labels={lesson:'Lección',assignment:'Tarea',video:'Video',resource:'Material de Drive',exam:'Examen',practice:'Autoevaluación',exercise:'Ejercicio',cards:'Tarjetas'};
 export const symbols={lesson:'▤',assignment:'✎',video:'▷',resource:'▧',exam:'▦',practice:'◉',exercise:'◇',cards:'❏'};
@@ -72,8 +73,10 @@ function examFields(a){
  return box;
 }
 /** Campos comunes a todas las actividades. */
-function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true}={}){
- const fields=[unitField(ctx,a?.module||ctx.unit),field('title','Título','text',a?.title,{maxLength:160}),field('body',body,'textarea',a?.body,{required:bodyRequired})];
+function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true,blocks=null}={}){
+ const fields=[unitField(ctx,a?.module||ctx.unit),field('title','Título','text',a?.title,{maxLength:160})];
+ if(blocks){const w=el('div',null,'bx-field');w.append(el('span','Contenido','bx-field-label'),blocks.node);fields.push(w)}
+ else fields.push(field('body',body,'textarea',a?.body,{required:bodyRequired}));
  if(kind==='assignment'||kind==='any'){
    const due=field('due_at','Fecha límite de entrega','datetime-local',localInput(a?.due_at),{required:false,hint:'Después de esta fecha no se aceptan entregas.'});
    if(kind==='any')due.dataset.only='assignment';
@@ -83,11 +86,12 @@ function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true}={}){
  fields.push(scheduleField(a));
  if(tests.includes(kind))fields.push(reviewField(ctx,a));
  if(!tests.includes(kind))fields.push(field('video_gate','Exigir ver los videos completos (sin adelantar) para marcarla como completada','checkbox',a?a.video_gate:true));
- fields.push(attachmentsField(ctx,a));
+ if(!blocks)fields.push(attachmentsField(ctx,a));
  return fields;
 }
-async function rowFrom(ctx,v,kind,a){
- const out={module:v.module.trim(),title:v.title.trim(),body:v.body??'',available_at:toIso(v.available_at),attachments:await attachmentsFrom(ctx,v,a)};
+async function rowFrom(ctx,v,kind,a,blocks){
+ const out={module:v.module.trim(),title:v.title.trim(),body:v.body??'',available_at:toIso(v.available_at),attachments:blocks?[]:await attachmentsFrom(ctx,v,a)};
+ if(blocks){out.blocks=await blocks.value();out.body=blocksText(out.blocks)||out.title}
  if(kind==='assignment'||kind==='exam')out.due_at=toIso(v.due_at);
  if(kind==='exam'){
    out.time_limit=v.time_limit?Number(v.time_limit):null;out.max_incidents=Number(v.max_incidents||0);
@@ -108,7 +112,8 @@ async function insert(ctx,row){
 /** Lección o tarea nueva, o edición de los datos de cualquier actividad. */
 export function activityForm(ctx,a){
  const kind=a?.kind||'any';
- const fields=common(ctx,a,kind);
+ const blocks=!a||['lesson','assignment'].includes(a.kind)?blockEditor(ctx,a?(a.blocks||legacyBlocks(a)):[]):null;
+ const fields=common(ctx,a,kind,{blocks});
  if(!a){
    const type=field('kind','Tipo','select','lesson',{choices:[['lesson','Lección'],['assignment','Tarea con entrega']]});
    fields.unshift(type);
@@ -116,9 +121,11 @@ export function activityForm(ctx,a){
    type.querySelector('select').addEventListener('change',sync);queueMicrotask(sync);
  }
  return form('',fields,a?'Guardar cambios':'Crear actividad',async v=>{
-   const k=a?.kind||v.kind,row=await rowFrom(ctx,v,k,a);
-   if(a){await read(ctx.db.from('activities').update(row).eq('id',a.id));message('Cambios guardados.');return ctx.done(a.id)}
-   return insert(ctx,{...row,kind:k});
+   const k=a?.kind||v.kind,row=await rowFrom(ctx,v,k,a,blocks);
+   try{
+     if(a){await read(ctx.db.from('activities').update(row).eq('id',a.id));message('Cambios guardados.');return ctx.done(a.id)}
+     return await insert(ctx,{...row,kind:k});
+   }catch(e){if(/blocks/.test(e.message||''))throw Error('Para guardar lecciones por bloques, corré la migración 016_lesson_blocks.sql en Supabase.');throw e}
  });
 }
 

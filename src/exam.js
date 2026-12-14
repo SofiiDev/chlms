@@ -81,8 +81,12 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
    bar.append(el('span',a.title+(attemptNo>1?' · Recuperatorio '+(attemptNo-1):''),'exam-title'),progress,flags,timer,submit);
    const sheet=el('div',null,'exam-sheet');
    const mark=el('div',null,'exam-watermark');mark.setAttribute('aria-hidden','true');
-   const stamp=(user.email||'')+' · '+new Date().toLocaleDateString('es-AR');
-   for(let k=0;k<40;k++)mark.append(el('span',stamp));
+   // Marca de agua con identidad y hora: los celulares no avisan cuando se saca una captura, así que
+   // cualquier captura que circule muestra quién la sacó y cuándo.
+   const who=[localStorage.getItem('campus-name'),user.email].filter(Boolean).join(' · ');
+   const stampNow=()=>who+' · '+new Date().toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+   for(let k=0;k<160;k++)mark.append(el('span',stampNow()));
+   const restamp=setInterval(()=>{if(!mark.isConnected)return clearInterval(restamp);const t=stampNow();for(const s of mark.children)s.textContent=t},30000);
    const nav=el('nav',null,'exam-nav');nav.setAttribute('aria-label','Preguntas');
    area.replaceChildren(bar,nav,sheet,mark);
    area.classList.add('running');area.scrollIntoView({behavior:'smooth',block:'start'});
