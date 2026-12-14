@@ -1,0 +1,13 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "22"
+  SUPABASE_URL = "https://lrayklmbhpkhelsuwcri.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2ikipIi3ew01JTw3zaEtBw_9Qg4b5j6"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
