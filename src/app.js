@@ -1,3 +1,4 @@
+import {importer} from './importer.js';
 import {studentPanel} from './student.js';
 import {createClient} from '@supabase/supabase-js';
 import {el,box,card,fold,message,read,action,btn,field,form,dateTime,relative,upload,signed,fileName} from './ui.js';
@@ -566,7 +567,7 @@ async function content(ctx){
  };
  const wrap=box();
  const builderCtx={db,course:c,items,unit:'Unidad 1',done:async id=>{activeActivity=id;editing=null;lastResult=null;await render()}};
- if(teacher)wrap.append(courseSettings(c,items));
+ if(teacher)wrap.append(courseSettings(c,items),importer(builderCtx));
  const a=ordered.find(r=>r.id===activeActivity)||ordered.find(r=>!record.done.has(r.id)&&!isLocked(r.id))||ordered[0];
  if(!a){if(teacher)wrap.append(card(el('h3','＋ Primera actividad'),creator(builderCtx,{open:true})));wrap.append(card(el('h3','Esta aula todavía no tiene actividades.'),el('p',teacher?'Empezá agregando una lección, una tarea o un ejercicio.':'Tu docente todavía no publicó contenido.','muted')));return wrap}
  activeActivity=a.id;builderCtx.unit=a.module;

@@ -1008,3 +1008,15 @@ body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(.tabs [ari
 body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(.eyebrow,.step span:first-child,.material-link){color:#4d429d}
 body:is([data-mode=student],[data-mode=test],[data-mode=preview]) .room :is(progress,input){accent-color:var(--indigo)}
 body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(button:hover,:focus-visible){outline-color:#887aea}
+.csv-import{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin-top:20px}
+.csv-import :is(p,label,small){margin:0}
+.csv-import>button,.csv-import input{justify-self:start}
+.csv-import textarea{font:14px/1.5 monospace;white-space:pre;overflow:auto}
+.csv-actions{display:flex;flex-wrap:wrap;gap:10px}
+.csv-import h3{margin-top:12px}
+.csv-scroll{max-height:330px;overflow:auto;border:1px solid #d5e0da;border-radius:12px;margin:12px 0}
+.csv-scroll table{width:100%;border-collapse:collapse;font-size:.9rem}
+.csv-scroll :is(th,td){padding:10px 14px;text-align:left;vertical-align:top;min-width:120px;max-width:380px;overflow-wrap:anywhere;white-space:pre-wrap;border-bottom:1px solid #dde5df}
+.csv-scroll th{position:sticky;top:0;background:#e7f1ea}
+.csv-error,.csv-import li{color:#942d1c;overflow-wrap:anywhere}
+.csv-import li{padding:5px}
