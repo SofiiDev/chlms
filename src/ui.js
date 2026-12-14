@@ -26,7 +26,7 @@ export function field(name,title,type='text',value='',options={}){
  if(type==='checkbox'){l.className='check';i.checked=!!value;l.append(i,document.createTextNode(title));return l}
  i.required=options.required!==false&&type!=='file';
  if(type!=='file')i.value=value??'';
- for(const k of ['maxLength','min','max','autocomplete','accept','placeholder','step'])if(options[k]!==undefined)i[k]=options[k];
+ for(const k of ['maxLength','min','max','autocomplete','accept','placeholder','step','multiple'])if(options[k]!==undefined)i[k]=options[k];
  if(options.hint){l.append(i,el('small',options.hint,'hint'));return l}
  l.append(i);return l;
 }
@@ -35,7 +35,7 @@ export function form(title,fields,label,save){
  f.onsubmit=e=>{
    e.preventDefault();
    const data=new FormData(f),values={};
-   for(const [k,v] of data.entries())values[k]=v;
+   for(const [k,v] of data.entries())values[k]=k in values?[].concat(values[k],v):v;
    for(const box of f.querySelectorAll('input[type=checkbox]'))values[box.name]=box.checked;
    action(()=>save(values,e.submitter,f),b);
  };

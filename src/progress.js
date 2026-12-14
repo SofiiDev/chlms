@@ -29,12 +29,15 @@ export function standing(course,items,record,{pendingPasses=false,now=Date.now()
    const opensAt=dates[name]?Date.parse(dates[name]):null;
    return {name,items:list,done,total:list.length,average,status,opensAt};
  });
- let blocked=false;
+ // blocker: primera unidad anterior sin aprobar (con su estado real) que impide avanzar.
+ let blocker=null;
  for(const u of units){
+   u.state=u.status;
    u.waiting=u.opensAt!=null&&u.opensAt>now;
-   u.locked=(!!course.sequential&&blocked)||u.waiting;
-   if(u.locked)u.status=u.waiting&&!(course.sequential&&blocked)?'scheduled':'locked';
-   if(u.status!=='approved')blocked=true;
+   u.blockedBy=course.sequential?blocker:null;
+   u.locked=!!u.blockedBy||u.waiting;
+   if(u.locked)u.status=u.waiting&&!u.blockedBy?'scheduled':'locked';
+   if(u.status!=='approved'&&!blocker)blocker=u;
  }
  const scheduled=items.filter(a=>a.available_at&&Date.parse(a.available_at)>now);
  const locked=new Set([...units.filter(u=>u.locked).flatMap(u=>u.items.map(a=>a.id)),...scheduled.map(a=>a.id)]);

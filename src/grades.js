@@ -53,10 +53,11 @@ function studentReport(ctx){
 // ---------- Docente ----------
 async function teacherBook(ctx){
  const {db,course,items}=ctx,pass=course.passing_score??60;
- const [roster,completions,submissions]=await Promise.all([
+ const [roster,completions,submissions,attempts]=await Promise.all([
    read(db.rpc('course_roster',{cid:course.id})),
    all(()=>db.from('completions').select('activity_id,student_id,score,activities!inner(course_id)').eq('activities.course_id',course.id)),
-   all(()=>db.from('submissions').select('*,activities!inner(title,course_id,due_at)').eq('activities.course_id',course.id).order('submitted_at',{ascending:false}))
+   all(()=>db.from('submissions').select('*,activities!inner(title,course_id,due_at)').eq('activities.course_id',course.id).order('submitted_at',{ascending:false})),
+   all(()=>db.from('exam_attempts').select('*,activities!inner(title,course_id,max_incidents)').eq('activities.course_id',course.id).order('started_at',{ascending:false}))
  ]);
  const names=new Map(roster.map(r=>[r.student_id,r.email]));
  for(const s of submissions)if(!names.has(s.student_id))names.set(s.student_id,s.student_name);
@@ -120,6 +121,9 @@ async function teacherBook(ctx){
  wrap.append(el('h2','Libreta de calificaciones'),tools,scroller,
    el('p','Verde: aprobado (≥ '+pass+') · Rojo: por debajo del mínimo · ✎: entregado, falta corregir. Tocá un nombre para escribirle.','muted legend-note'));
 
+ // Integridad de exámenes
+ if(attempts.length)wrap.append(el('h2','Integridad de exámenes'),integrity(ctx,attempts,names));
+
  // Corrección
  wrap.append(el('h2','Corrección y devoluciones'));
  const filter=el('nav',null,'tabs small-tabs'),queue=box();
@@ -168,4 +172,38 @@ function csv(course,units,graded,rows){
  const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
  const a=el('a');a.href=URL.createObjectURL(blob);a.download='calificaciones-'+course.title.replace(/\W+/g,'-').toLowerCase()+'.csv';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+const kinds={pestaña:'Salió de la pestaña',foco:'Perdió el foco',pantalla:'Salió de pantalla completa',copiar:'Intentó copiar o pegar',atajo:'Usó un atajo bloqueado',captura:'Captura de pantalla',imprimir:'Intentó imprimir'};
+function integrity(ctx,attempts,names){
+ const t=el('table',null,'gradebook integrity'),head=el('tr');
+ for(const h of ['Estudiante','Examen','Comenzó','Duración','Estado','Incidentes',''])head.append(el('th',h));
+ const thead=el('thead');thead.append(head);const body=el('tbody');
+ for(const x of attempts){
+   const tr=el('tr'),who=el('th',names.get(x.student_id)||'Estudiante');
+   const end=x.submitted_at?Date.parse(x.submitted_at):null,mins=end?Math.max(1,Math.round((end-Date.parse(x.started_at))/60000))+' min':'—';
+   const expired=!x.submitted_at&&x.deadline&&Date.parse(x.deadline)<Date.now();
+   const state=el('span',x.submitted_at?'Entregado':expired?'Venció sin entregar':'En curso','status-chip '+(x.submitted_at?'approved':expired?'failed':'progress'));
+   const inc=el('td');
+   const chip=el('span',String(x.incidents),'score '+(x.incidents===0?'pass':x.activities.max_incidents&&x.incidents>=x.activities.max_incidents?'fail':'pending'));
+   inc.append(chip);
+   if(x.log?.length){
+     const counts={};for(const e of x.log)counts[e.kind]=(counts[e.kind]||0)+1;
+     const d=el('details',null,'incident-log');d.append(el('summary','ver detalle'));
+     const ul=el('ul');for(const [k,n] of Object.entries(counts))ul.append(el('li',(kinds[k]||k)+' × '+n));
+     for(const e of x.log.slice(-8))ul.append(el('li',new Date(e.at).toLocaleTimeString('es-AR')+' · '+(kinds[e.kind]||e.kind),'muted'));
+     d.append(ul);inc.append(d);
+   }
+   const reset=btn('Permitir rendir de nuevo',async()=>{
+     if(!confirm('Se borran el intento, la entrega y la nota de este examen para '+(names.get(x.student_id)||'el estudiante')+'. ¿Continuar?'))return;
+     await read(ctx.db.rpc('reset_exam',{aid:x.activity_id,sid:x.student_id}));message('Listo: puede volver a rendir.');await ctx.refresh();
+   },'link-button');
+   const tdReset=el('td');tdReset.append(reset);
+   tr.append(who,el('td',x.activities.title),el('td',dateTime(x.started_at)),el('td',mins),Object.assign(el('td'),{}),inc,tdReset);
+   tr.children[4].append(state);body.append(tr);
+ }
+ t.append(thead,body);
+ const wrap=el('div',null,'book-scroll');wrap.append(t);
+ const note=el('p','Los incidentes se registran cuando el estudiante cambia de pestaña o de ventana, sale de pantalla completa o intenta copiar, imprimir o usar atajos. Sirven como indicio, no como prueba: revisalos junto con el resto de su desempeño.','muted legend-note');
+ const box2=el('div');box2.append(wrap,note);return box2;
 }

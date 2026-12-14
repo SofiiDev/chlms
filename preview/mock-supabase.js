@@ -19,11 +19,21 @@ const now=()=>new Date().toISOString();
 const teaches=cid=>data.courses.some(c=>c.id===cid&&c.owner_id===uid());
 const inCourse=cid=>teaches(cid)||data.enrolments.some(e=>e.course_id===cid&&e.student_id===uid());
 const listeners=[];
+function notify(row){
+ const n={...defaults.notifications(),...row};data.notifications.push(n);
+ for(const l of listeners)setTimeout(()=>l({new:n,table:'notifications'}),30);
+}
+function onSubmission(sub,old){
+ const a=data.activities.find(x=>x.id===sub.activity_id),c=data.courses.find(x=>x.id===a.course_id);
+ if(!old)notify({user_id:c.owner_id,course_id:c.id,activity_id:a.id,student_id:sub.student_id,kind:a.kind==='exam'?'exam':'submission',title:(a.kind==='exam'?'Examen rendido: ':'Nueva entrega para corregir: ')+a.title,body:sub.student_name+' · '+c.title+(sub.file_path?' · con archivo adjunto':'')});
+ else if(old.grade!==sub.grade||old.feedback!==sub.feedback)notify({user_id:sub.student_id,course_id:c.id,activity_id:a.id,student_id:sub.student_id,kind:'graded',title:'Tu entrega fue corregida: '+a.title,body:(sub.grade!=null?sub.grade+' / 100':'')+(sub.feedback?' · con devolución':'')});
+}
 
 const defaults={
  courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',created_at:now(),sequential:false,passing_score:60,module_order:[],unit_dates:{}}),
  enrolments:()=>({student_id:uid(),enrolled_at:now()}),
- activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:false}),
+ activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true}),
+ notifications:()=>({id:crypto.randomUUID(),created_at:now(),read_at:null}),
  submissions:()=>({student_id:uid(),submitted_at:now(),grade:null,feedback:null,file_path:null}),
  completions:()=>({student_id:uid(),score:null}),
  posts:()=>({id:crypto.randomUUID(),author_id:uid(),created_at:now(),pinned:false,parent_id:null}),
@@ -41,6 +51,8 @@ function visible(table,row){
    case 'posts':return inCourse(row.course_id);
    case 'calendar_events':return inCourse(row.course_id)&&(!row.private||row.author_id===uid());
    case 'messages':return row.student_id===uid()||teaches(row.course_id);
+   case 'notifications':return row.user_id===uid();
+   case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
    default:return true;
  }
 }
@@ -77,18 +89,22 @@ class Query{
        if(t==='enrolments'&&data.enrolments.some(e=>e.course_id===row.course_id&&e.student_id===row.student_id))return fail('Ya estás inscripto.');
        if(t==='completions'){if(data.completions.some(c=>c.activity_id===row.activity_id&&c.student_id===row.student_id))return fail('Ya estaba completada.')}
        data[t].push(row);out.push(row);
-       if(t==='messages')for(const l of listeners)setTimeout(()=>l({new:row}),30);
+       if(t==='messages')for(const l of listeners)setTimeout(()=>l({new:row,table:'messages'}),30);
+       if(t==='submissions')onSubmission(row,null);
      }
      save();return ok(this.returning?(this.one?out[0]:out):null);
    }
    if(this.op==='update'){
      const rows=this.rowsOf();
-     for(const r of rows){const real=data[t].find(x=>x===r||(x.id&&x.id===r.id)||(x.activity_id===r.activity_id&&x.student_id===r.student_id&&!x.id));Object.assign(real,this.values)}
+     for(const r of rows){const real=data[t].find(x=>x===r||(x.id&&x.id===r.id)||(x.activity_id===r.activity_id&&x.student_id===r.student_id&&!x.id));const old={...real};Object.assign(real,this.values);if(t==='submissions')onSubmission(real,old)}
      save();return ok(null);
    }
    if(this.op==='delete'){
      const gone=new Set(this.rowsOf().map(r=>r.id));
-     data[t]=data[t].filter(r=>!gone.has(r.id)&&!(t==='posts'&&gone.has(r.parent_id)));save();return ok(null);
+     data[t]=data[t].filter(r=>!gone.has(r.id)&&!(t==='posts'&&gone.has(r.parent_id)));
+     if(t==='activities')for(const k of ['submissions','completions','exam_attempts'])data[k]=data[k].filter(r=>!gone.has(r.activity_id));
+     if(t==='courses')data.activities=data.activities.filter(a=>!gone.has(a.course_id));
+     save();return ok(null);
    }
    let rows=this.rowsOf();
    for(const [c,asc] of [...this.sorts].reverse())rows=[...rows].sort((a,b)=>{const x=get(a,c),y=get(b,c);return (x>y?1:x<y?-1:0)*(asc?1:-1)});
@@ -103,7 +119,10 @@ const rpc={
  publish_test({cid,unit_name,heading,instructions,mode,items}){
    if(!teaches(cid))return fail('Permiso inválido');
    const id=crypto.randomUUID();
-   data.activities.push({...defaults.activities(),id,course_id:cid,module:unit_name,title:heading,body:instructions,kind:mode,questions:items.map(({prompt,options,image})=>({prompt,options,...(image?{image}:{})}))});
+   const prompts=items.map(({prompt,options,image})=>({prompt,options,...(image?{image}:{})}));
+   const position=Math.max(-1,...data.activities.filter(a=>a.course_id===cid&&a.module===unit_name).map(a=>a.position??0))+1;
+   data.activities.push({...defaults.activities(),id,course_id:cid,module:unit_name,title:heading,body:instructions,kind:mode,questions:mode==='exam'?null:prompts,question_count:prompts.length,position});
+   if(mode==='exam')data.exam_items[id]=prompts;
    data.answer_keys[id]=items.map(({correct,explanation})=>({correct,explanation}));
    return ok(id);
  },
@@ -111,18 +130,64 @@ const rpc={
  check_drill({aid,step_no,choice}){return ok(data.answer_keys[aid]?.[step_no]?.correct===choice)},
  evaluate_test({aid,responses,display_name}){
    const a=data.activities.find(x=>x.id===aid),keys=data.answer_keys[aid];
+   const prompts=a.kind==='exam'?data.exam_items[aid]:a.questions;
+   let att=null;
+   if(a.kind==='exam'&&!teaches(a.course_id)){
+     att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid());
+     if(!att)return fail('Primero comenzá el examen');
+     if(att.submitted_at)return fail('Este examen ya fue entregado');
+     if(att.deadline&&Date.now()>Date.parse(att.deadline)+90000)return fail('El tiempo del examen terminó');
+     att.submitted_at=now();
+   }
    const feedback=keys.map((k,i)=>({ok:responses[i]===k.correct,text:k.explanation}));
    const score=Math.round(100*feedback.filter(f=>f.ok).length/keys.length);
    if(!teaches(a.course_id)){
      if(a.kind==='exam'){
        if(data.submissions.some(s=>s.activity_id===aid&&s.student_id===uid()))return fail('Este examen ya fue entregado');
-       data.submissions.push({...defaults.submissions(),activity_id:aid,student_name:display_name,answer:responses.map((r,i)=>(i+1)+'. '+a.questions[i].options[r]).join('\n'),grade:score,feedback:feedback.filter(f=>f.ok).length+' de '+keys.length+' respuestas correctas.'});
+       const sub={...defaults.submissions(),activity_id:aid,student_name:display_name,answer:responses.map((r,i)=>(i+1)+'. '+(r<0?'(sin responder)':prompts[i].options[r])).join('\n'),grade:score,feedback:feedback.filter(f=>f.ok).length+' de '+keys.length+' respuestas correctas.'+(att?.incidents?' Incidentes registrados: '+att.incidents+'.':'')};
+       data.submissions.push(sub);onSubmission(sub,null);
      }
      const c=data.completions.find(x=>x.activity_id===aid&&x.student_id===uid());
      if(c)c.score=Math.max(c.score??0,score);else data.completions.push({activity_id:aid,student_id:uid(),score});
      save();
    }
    return ok({score,feedback});
+ },
+ start_exam({aid}){
+   const a=data.activities.find(x=>x.id===aid&&x.kind==='exam');
+   if(!a||!inCourse(a.course_id))return fail('Examen no disponible');
+   const items=data.exam_items[aid];
+   if(teaches(a.course_id))return ok({items,started_at:now(),server_now:now(),incidents:0,preview:true,deadline:a.time_limit?new Date(Date.now()+a.time_limit*60000).toISOString():null});
+   if(a.available_at&&Date.parse(a.available_at)>Date.now())return fail('El examen todavía no está disponible');
+   let att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid());
+   if(att?.submitted_at)return fail('Este examen ya fue entregado');
+   if(!att){
+     if(a.due_at&&Date.parse(a.due_at)<=Date.now())return fail('El examen ya cerró');
+     const lim=a.time_limit?Math.min(Date.now()+a.time_limit*60000,a.due_at?Date.parse(a.due_at):Infinity):a.due_at?Date.parse(a.due_at):null;
+     att={activity_id:aid,student_id:uid(),started_at:now(),deadline:lim?new Date(lim).toISOString():null,submitted_at:null,incidents:0,log:[]};
+     data.exam_attempts.push(att);save();
+   }
+   return ok({items,started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:att.incidents});
+ },
+ log_exam_event({aid,what}){
+   const att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid()&&!x.submitted_at);
+   if(att){att.incidents++;att.log.push({at:now(),kind:what});save()}
+   return ok({incidents:att?.incidents||0,limit:data.activities.find(x=>x.id===aid)?.max_incidents});
+ },
+ test_items({aid}){
+   const a=data.activities.find(x=>x.id===aid);if(!teaches(a.course_id))return fail('Permiso inválido');
+   const p=a.kind==='exam'?data.exam_items[aid]:a.questions;
+   return ok(p.map((q,i)=>({...q,...data.answer_keys[aid][i]})));
+ },
+ update_test({aid,items,style}){
+   const a=data.activities.find(x=>x.id===aid);if(!teaches(a.course_id))return fail('Permiso inválido');
+   const prompts=items.map(({prompt,options,image})=>({prompt,options,...(image?{image}:{})}));
+   if(a.kind==='exam')data.exam_items[aid]=prompts;else{a.questions=prompts;if(style)a.exercise_mode=style}
+   a.question_count=prompts.length;data.answer_keys[aid]=items.map(({correct,explanation})=>({correct,explanation}));save();return ok(null);
+ },
+ reset_exam({aid,sid}){
+   const f=r=>!(r.activity_id===aid&&r.student_id===sid);
+   data.exam_attempts=data.exam_attempts.filter(f);data.submissions=data.submissions.filter(f);data.completions=data.completions.filter(f);save();return ok(null);
  },
  course_roster({cid}){
    if(!teaches(cid))return ok([]);
@@ -149,7 +214,7 @@ export function createClient(){
      async signOut(){location.search='';return ok(null)},
      async signInWithPassword(){return ok(null)},async signUp(){return ok({session:null})}
    },
-   channel(){const ch={on(_e,_f,cb){ch.cb=cb;listeners.push(cb);return ch},subscribe(){return ch}};return ch},
+   channel(){const ch={on(_e,f,cb){ch.cb=p=>{if(p.table===f.table&&(f.table!=='notifications'||p.new.user_id===uid()))cb(p)};listeners.push(ch.cb);return ch},subscribe(){return ch}};return ch},
    removeChannel(ch){const i=listeners.indexOf(ch.cb);if(i>=0)listeners.splice(i,1)}
  };
 }

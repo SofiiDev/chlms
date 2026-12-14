@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql` y `supabase/migrations/006_assignment_files.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` y `supabase/migrations/007_editing_security.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -55,6 +55,16 @@ La migración 005 agrega todo lo siguiente. Se configura desde el aula docente:
 - **Foro y mensajes.** El foro tiene temas con respuestas, y el docente puede destacar o eliminar mensajes. Mensajes es un chat privado entre el docente y cada estudiante, que usa Supabase Realtime en la tabla `messages`.
 
 El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los permisos se siguen validando en la base de datos.
+
+## Edición, videos protegidos y exámenes seguros (migración 007)
+
+- **Edición total:** el docente edita datos, fechas, preguntas y fichas de cualquier actividad; la elimina (escribiendo ELIMINAR); la reordena con ↑↓ dentro de su unidad; renombra unidades y puede eliminar el curso (escribiendo su nombre).
+- **Adjuntos:** cualquier actividad acepta archivos (PDF, Office, imágenes, zip, mp3; hasta 50 MB, bucket privado `course-files`) y videos de YouTube (uno por línea).
+- **Videos protegidos:** YouTube y los videos propios se ven con controles del campus: no se pueden adelantar más allá de lo ya visto, ni cambiar la velocidad, ni abrir en YouTube o descargar. Con «Exigir ver los videos completos», la actividad solo se marca como completada tras verlos. Es una barrera razonable, no un DRM: alguien con conocimientos técnicos puede obtener el video.
+- **Exámenes con tiempo:** las preguntas viven en `exam_items` y solo se entregan al comenzar (`start_exam`). El servidor fija el vencimiento (tiempo límite o cierre, lo que llegue antes) y rechaza entregas tardías. Preguntas y opciones mezcladas por estudiante, marca de agua, bloqueo de copiar/pegar/imprimir, y registro de incidentes (cambiar de pestaña o ventana, salir de pantalla completa). Al llegar al límite configurado se entrega solo. El docente ve todo en **Calificaciones → Integridad de exámenes** y puede permitir rendir de nuevo.
+- **Fechas límite:** tareas con cuenta regresiva; después del cierre no se aceptan entregas.
+- **Notificaciones (🔔):** cada entrega o examen rendido avisa al docente al instante (trigger `notify_submission` + realtime), y cada corrección avisa al estudiante. También aparecen como notificaciones del navegador si la pestaña está en segundo plano.
+- **Bloqueos explicados:** una actividad o unidad bloqueada indica la fecha en que se desbloquea, si depende de una corrección pendiente del docente, de alcanzar el promedio o de completar evaluaciones.
 
 ## Vista previa sin Supabase
 

@@ -19,11 +19,11 @@ export function seed(){
  const files={};
  const img=(name,emoji,label,bg)=>{const p=C+'/'+name+'.svg';files[p]=svg(emoji,label,bg);return p};
  let t=Date.now()-40*day;
- const A=(o)=>({id:o.id,course_id:C,created_at:new Date(t+=3600000).toISOString(),body:'',accepts_files:false,due_at:null,available_at:null,review_id:null,...o});
+ const A=(o)=>({id:o.id,course_id:C,created_at:new Date(t+=3600000).toISOString(),body:'',accepts_files:true,due_at:null,available_at:null,review_id:null,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,...o});
  const pairsChoices=['Lo que incluye y excluye el proyecto','Punto de control con fecha','Evento incierto que afecta objetivos','Resultado verificable'];
  const orderChoices=['Planificar tareas','Cerrar y evaluar','Definir objetivos','Controlar avances','Ejecutar'];
  const activities=[
-   A({id:'a-intro',module:'Unidad 1 · Fundamentos',kind:'lesson',title:'¿Qué es un proyecto?',body:'Un proyecto es un esfuerzo temporal para crear un resultado único.\n\nTiene un inicio y un final, un alcance definido (qué incluye y qué no), hitos que marcan el avance, entregables verificables y riesgos que hay que anticipar.\n\nEn esta unidad vas a aprender el vocabulario básico para planificar cualquier proyecto.'}),
+   A({id:'a-intro',module:'Unidad 1 · Fundamentos',kind:'lesson',title:'¿Qué es un proyecto?',body:'Un proyecto es un esfuerzo temporal para crear un resultado único.\n\nTiene un inicio y un final, un alcance definido (qué incluye y qué no), hitos que marcan el avance, entregables verificables y riesgos que hay que anticipar.\n\nEn esta unidad vas a aprender el vocabulario básico para planificar cualquier proyecto.\n\nMirá el video corto (no se puede adelantar) y descargá la guía en PDF.',attachments:[{type:'youtube',id:'jNQXAC9IVRw'},{type:'file',path:C+'/guia-proyectos.pdf',name:'Guía de proyectos.pdf',size:182000},{type:'file',path:C+'/plantilla-plan.docx',name:'Plantilla de plan.docx',size:48000}]}),
    A({id:'a-cards',module:'Unidad 1 · Fundamentos',kind:'cards',title:'Vocabulario clave',body:'Girá cada tarjeta para ver la definición.',cards:[
      {front:'Alcance',back:'Lo que el proyecto incluye y lo que deja afuera.',image:img('alcance','🎯','Alcance','#d8f0c4')},
      {front:'Hito',back:'Un punto de control con fecha que marca un avance importante.',image:img('hito','🚩','Hito','#dbe8fb')},
@@ -42,16 +42,25 @@ export function seed(){
      {prompt:'El ___ es una fecha clave para revisar el avance.',options:['hito','presupuesto','equipo']},
      {prompt:'Todo proyecto termina con una etapa de ___.',options:['inicio','compra','cierre']}]}),
    A({id:'a-task',module:'Unidad 2 · Planificación',kind:'assignment',title:'Tu primer plan',body:'Elegí un proyecto personal o laboral y armá un plan con: objetivo, alcance, tres hitos con fecha y dos riesgos.\n\nPodés escribirlo acá o adjuntar un documento.',accepts_files:true,due_at:at(5,23)}),
+   A({id:'a-midterm',module:'Unidad 2 · Planificación',kind:'exam',title:'Parcial de la unidad 2',body:'Examen con tiempo. Leé las condiciones antes de comenzar.',time_limit:5,max_incidents:3,due_at:at(7,23),question_count:3}),
    A({id:'a-u3',module:'Unidad 3 · Cierre',kind:'lesson',title:'Cerrar y aprender',body:'El cierre incluye entregar, evaluar resultados y registrar aprendizajes para el próximo proyecto.'}),
    A({id:'a-exam',module:'Unidad 3 · Cierre',kind:'exam',title:'Examen final',body:'Un solo intento. Leé con atención.',available_at:at(12,9),questions:[
      {prompt:'¿Qué etapa sigue a la ejecución?',options:['Cierre','Control','Definición']},
      {prompt:'Un riesgo es…',options:['un evento incierto','un entregable','un hito']}]})
  ];
+ // Las preguntas de los exámenes no viajan con la actividad: se entregan al comenzar.
+ const exam_items={};
+ for(const a of activities)if(a.kind==='exam'){if(a.questions){exam_items[a.id]=a.questions;a.question_count=a.questions.length}a.questions=null}
+ exam_items['a-midterm']=[{prompt:'¿Qué conviene hacer primero al planificar?',options:['Ejecutar','Definir objetivos','Cerrar']},
+   {prompt:'Una tarea depende de otra cuando…',options:['no puede empezar hasta que la otra termine','cuesta más','la hace otra persona']},
+   {prompt:'El plan se revisa…',options:['nunca','solo al final','durante todo el proyecto']}];
+ const counters={};for(const a of activities){a.position=counters[a.module]=(counters[a.module]??-1)+1}
  const answer_keys={
    'a-pairs':[0,1,2,3].map(i=>({correct:i,explanation:pairsChoices[i]})),
    'a-self':[{correct:1,explanation:'Un entregable se puede revisar y aprobar.'},{correct:1,explanation:'Los riesgos se revisan de forma continua.'},{correct:0,explanation:'Marca un avance importante con fecha.'}],
    'a-order':['Definir objetivos','Planificar tareas','Ejecutar','Controlar avances','Cerrar y evaluar'].map(w=>({correct:orderChoices.indexOf(w),explanation:w})),
    'a-blanks':[{correct:1,explanation:'Un buen alcance define qué entra y qué queda afuera.'},{correct:0,explanation:'El hito es una fecha clave.'},{correct:2,explanation:'Todo proyecto termina con el cierre.'}],
+   'a-midterm':[{correct:1,explanation:'Primero se definen los objetivos.'},{correct:0,explanation:'Una dependencia impide empezar antes.'},{correct:2,explanation:'El plan se revisa de forma continua.'}],
    'a-exam':[{correct:1,explanation:'Después de ejecutar se controla el avance.'},{correct:0,explanation:'Un riesgo es un evento incierto.'}]
  };
  const students=[[S,USERS.alumno.email],...others];
@@ -64,6 +73,8 @@ export function seed(){
  done('u-dario','a-intro');
  submissions.push({activity_id:'a-task',student_id:'u-ana',student_name:'Ana Gómez',answer:'Proyecto: organizar la feria del barrio.\nAlcance: puestos, música y difusión (no incluye catering).\nHitos: permisos (1/3), proveedores (15/3), evento (30/3).\nRiesgos: lluvia, baja convocatoria.',grade:90,feedback:'Muy claro el alcance. Para la lluvia sumá un plan B concreto.',submitted_at:ago(2),file_path:null});
  submissions.push({activity_id:'a-task',student_id:'u-carla',student_name:'Carla Ríos',answer:'Adjunto mi plan en PDF.',grade:null,feedback:null,submitted_at:ago(1),file_path:C+'/a-task/u-carla/plan-carla.pdf'});
+files[C+'/guia-proyectos.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Guía de ejemplo de la vista previa.');
+ files[C+'/plantilla-plan.docx']='data:text/plain;charset=utf-8,'+encodeURIComponent('Plantilla de ejemplo.');
  files[C+'/a-task/u-carla/plan-carla.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Archivo de ejemplo de la vista previa.');
  const posts=[
    {id:'p1',course_id:C,author_id:T,author_name:'Prof. Laura',body:'**Bienvenida al curso 👋**\nPresentate contando qué proyecto te gustaría planificar.',created_at:ago(20),pinned:true,parent_id:null},
@@ -87,7 +98,11 @@ export function seed(){
      {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,passing_score:60,module_order:[],unit_dates:{}}
    ],
    teachers:[{user_id:T}],
-   enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,
+   enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,exam_items,
+   exam_attempts:[{activity_id:'a-midterm',student_id:'u-bruno',started_at:ago(1),deadline:new Date(Date.now()-day+300000).toISOString(),submitted_at:new Date(Date.now()-day+240000).toISOString(),incidents:4,log:[{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'copiar'},{at:ago(1),kind:'foco'}]}],
+   notifications:[
+     {id:'n1',user_id:T,course_id:C,activity_id:'a-task',student_id:'u-carla',kind:'submission',title:'Nueva entrega para corregir: Tu primer plan',body:'Carla Ríos · Planificación de un proyecto · con archivo adjunto',created_at:ago(1),read_at:null},
+     {id:'n2',user_id:T,course_id:C,activity_id:'a-task',student_id:'u-ana',kind:'submission',title:'Nueva entrega para corregir: Tu primer plan',body:'Ana Gómez · Planificación de un proyecto',created_at:ago(2),read_at:ago(2)}],
    extraUsers:Object.fromEntries(others)
  };
 }

@@ -1,0 +1,156 @@
+// Examen protegido: preguntas que llegan al comenzar, temporizador con hora del servidor,
+// orden aleatorio por estudiante, registro de salidas de pestaña y entrega automática.
+// ctx = {db, user, course, teacher, preview}
+import {el,box,card,read,dateTime,relative,message} from './ui.js';
+
+// Aleatorio con semilla: el mismo estudiante ve siempre el mismo orden (aunque recargue).
+function seeded(text){let h=1779033703^text.length;for(const c of text){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}
+ return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
+function order(n,rand,on){const a=[...Array(n).keys()];if(!on)return a;for(let i=n-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+
+/** Reglas visibles antes de empezar. */
+function rules(a){
+ const list=el('ul',null,'exam-rules');
+ const items=[
+   a.question_count?a.question_count+' preguntas de opción múltiple.':null,
+   a.time_limit?'Tenés '+a.time_limit+' minutos desde que comenzás. El reloj sigue corriendo aunque cierres la página.':'Sin límite de tiempo por intento.',
+   a.due_at?'Cierra el '+dateTime(a.due_at)+' ('+relative(a.due_at)+'). Si empezás cerca del cierre, tenés hasta esa hora.':null,
+   'Un solo intento. Al terminar el tiempo se entrega automáticamente lo que respondiste.',
+   'Cambiar de pestaña o de ventana, salir de pantalla completa o intentar copiar queda registrado para tu docente.'+(a.max_incidents?' Con '+a.max_incidents+' incidentes el examen se entrega solo.':''),
+   a.require_fullscreen?'El examen se rinde en pantalla completa.':null,
+   a.shuffle_items?'Las preguntas y opciones aparecen en un orden distinto para cada estudiante.':null
+ ].filter(Boolean);
+ for(const t of items)list.append(el('li',t));
+ return list;
+}
+
+/**
+ * @param attempt  intento propio en curso o null
+ * @param finish   (resultado) => Promise  — al entregar
+ */
+export function examRunner(ctx,a,{attempt,finish}){
+ const {db,user,teacher}=ctx;
+ const area=card();area.classList.add('exam-card');
+ const resume=attempt&&!attempt.submitted_at;
+ const start=el('button',resume?'Continuar examen':teacher?'Probar el examen (vista docente)':'Comenzar examen','primary exam-start');start.type='button';
+ area.append(el('h3',resume?'Tenés un examen en curso':'Antes de comenzar'),rules(a));
+ if(resume&&attempt.deadline)area.append(el('p','Tu intento vence el '+dateTime(attempt.deadline)+'.','exam-warning'));
+ area.append(start);
+ if(teacher)area.append(el('p','Como docente podés probarlo: no se guarda nota ni se registran incidentes.','muted'));
+ start.onclick=async()=>{
+   if(!resume&&!teacher&&!confirm('¿Comenzar el examen ahora? El tiempo empieza a correr y no se puede pausar.'))return;
+   start.disabled=true;
+   try{
+     if(a.require_fullscreen&&!teacher)await document.documentElement.requestFullscreen?.().catch(()=>{});
+     const session=await read(db.rpc('start_exam',{aid:a.id}));
+     run(session);
+   }catch(e){start.disabled=false;message(e.message||'No se pudo comenzar el examen.')}
+ };
+
+ function run(session){
+   const items=session.items||[],n=items.length,offset=Date.parse(session.server_now)-Date.now();
+   const deadline=session.deadline?Date.parse(session.deadline):null;
+   const rand=seeded(user.id+':'+a.id),qOrder=order(n,rand,a.shuffle_items),oOrder=items.map(q=>order(q.options.length,rand,a.shuffle_items));
+   const store='exam:'+user.id+':'+a.id,answers=JSON.parse(localStorage.getItem(store)||'{}');
+   let incidents=session.incidents||0,lastIncident=0,sent=false;
+   const stop=new AbortController(),on=(t,ev,fn)=>t.addEventListener(ev,fn,{signal:stop.signal});
+
+   document.body.classList.add('exam-mode');
+   const bar=el('div',null,'exam-bar'),timer=el('strong',deadline?'':'Sin límite','exam-timer'),progress=el('span',null,'exam-progress'),flags=el('span',null,'exam-flags');
+   const submit=el('button','Entregar examen','primary');submit.type='button';
+   bar.append(el('span',a.title,'exam-title'),progress,flags,timer,submit);
+   const sheet=el('div',null,'exam-sheet');
+   const mark=el('div',null,'exam-watermark');mark.setAttribute('aria-hidden','true');
+   const stamp=(user.email||'')+' · '+new Date().toLocaleDateString('es-AR');
+   for(let k=0;k<40;k++)mark.append(el('span',stamp));
+   const nav=el('nav',null,'exam-nav');nav.setAttribute('aria-label','Preguntas');
+   area.replaceChildren(bar,nav,sheet,mark);
+   area.classList.add('running');area.scrollIntoView({behavior:'smooth',block:'start'});
+
+   function paintProgress(){
+     const done=Object.keys(answers).length;progress.textContent=done+' / '+n+' respondidas';
+     nav.querySelectorAll('a').forEach((x,k)=>x.classList.toggle('answered',answers[qOrder[k]]!=null));
+   }
+   qOrder.forEach((qi,k)=>{
+     const q=items[qi],set=el('fieldset',null,'exam-q');set.id='q-'+a.id+'-'+k;
+     set.append(el('legend',(k+1)+'. '+q.prompt));
+     const link=el('a',String(k+1));link.href='#'+set.id;nav.append(link);
+     for(const oi of oOrder[qi]){
+       const label=el('label',null,'option'),input=el('input');
+       input.type='radio';input.name='x'+qi;input.value=oi;input.checked=answers[qi]===oi;
+       input.onchange=()=>{answers[qi]=oi;localStorage.setItem(store,JSON.stringify(answers));paintProgress()};
+       label.append(input,document.createTextNode(q.options[oi]));set.append(label);
+     }
+     sheet.append(set);
+   });
+   paintProgress();
+
+   async function send(reason){
+     if(sent)return;sent=true;submit.disabled=true;
+     const responses=items.map((_,qi)=>answers[qi]??-1);
+     try{
+       const r=await read(db.rpc('evaluate_test',{aid:a.id,responses,display_name:localStorage.getItem('campus-name')||user.email||'Estudiante'}));
+       stop.abort();localStorage.removeItem(store);document.body.classList.remove('exam-mode');
+       if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+       if(reason)message(reason);
+       await finish(r);
+     }catch(e){sent=false;submit.disabled=false;message(e.message||'No se pudo entregar. Reintentá.')}
+   }
+   submit.onclick=()=>{
+     const missing=n-Object.keys(answers).length;
+     if(confirm(missing?'Te faltan '+missing+' preguntas. ¿Entregar igual?':'¿Entregar el examen?'))send();
+   };
+
+   // Temporizador con la hora del servidor (no depende del reloj de la computadora).
+   if(deadline){
+     const tick=()=>{
+       if(sent||!area.isConnected)return;
+       const left=deadline-(Date.now()+offset);
+       timer.textContent='⏱ '+clock(left);
+       timer.classList.toggle('low',left<300000);timer.classList.toggle('critical',left<60000);
+       if(left<=0){send('Se terminó el tiempo: tu examen se entregó automáticamente.');return}
+       setTimeout(tick,250);
+     };
+     tick();
+   }
+
+   // Si la pantalla cambia (por ejemplo, el docente sale de la prueba), se liberan los controles.
+   const guard=setInterval(()=>{if(!area.isConnected){clearInterval(guard);stop.abort();document.body.classList.remove('exam-mode')}},1000);
+
+   // ---- Antitrampa ----
+   const warn=el('div',null,'exam-alert');warn.setAttribute('role','alert');area.append(warn);
+   async function incident(kind,text){
+     if(sent||Date.now()-lastIncident<1500)return;lastIncident=Date.now();
+     let limit=a.max_incidents;
+     if(!teacher){try{const r=await read(db.rpc('log_exam_event',{aid:a.id,what:kind}));incidents=r.incidents;limit=r.limit}catch{incidents++}}
+     else incidents++;
+     flags.textContent='⚠ '+incidents+(limit?' / '+limit:'');
+     warn.textContent=text+(limit?' Advertencia '+incidents+' de '+limit+'.':' Quedó registrado.');
+     warn.classList.remove('show');void warn.offsetWidth;warn.classList.add('show');
+     if(limit&&incidents>=limit&&!teacher)send('Se alcanzó el máximo de incidentes: el examen se entregó automáticamente.');
+   }
+   if(incidents)flags.textContent='⚠ '+incidents+(a.max_incidents?' / '+a.max_incidents:'');
+   on(document,'visibilitychange',()=>{if(document.hidden)incident('pestaña','Saliste de la pestaña del examen.')});
+   on(window,'blur',()=>incident('foco','La ventana del examen perdió el foco.'));
+   on(document,'fullscreenchange',()=>{if(a.require_fullscreen&&!document.fullscreenElement)incident('pantalla','Saliste de la pantalla completa.')});
+   for(const ev of ['copy','cut','paste'])on(document,ev,e=>{e.preventDefault();incident('copiar','Copiar y pegar está deshabilitado durante el examen.')});
+   on(document,'contextmenu',e=>e.preventDefault());
+   on(document,'keydown',e=>{
+     const k=e.key.toLowerCase();
+     if((e.ctrlKey||e.metaKey)&&['c','x','v','p','s','u','a'].includes(k)){e.preventDefault();incident('atajo','Ese atajo de teclado está deshabilitado durante el examen.')}
+     if(k==='printscreen'){incident('captura','Las capturas de pantalla quedan registradas.')}
+   });
+   on(window,'beforeprint',()=>incident('imprimir','Imprimir está deshabilitado durante el examen.'));
+   on(window,'beforeunload',e=>{if(!sent){e.preventDefault();e.returnValue=''}});
+   if(a.require_fullscreen&&!teacher&&!document.fullscreenElement){
+     const again=el('button','Volver a pantalla completa');again.type='button';
+     again.onclick=()=>document.documentElement.requestFullscreen?.();
+     on(document,'fullscreenchange',()=>{again.hidden=!!document.fullscreenElement});
+     bar.append(again);
+   }
+ }
+ // Si el intento ya estaba en curso, se retoma directo.
+ if(resume&&!teacher)queueMicrotask(()=>start.click());
+ return area;
+}
