@@ -1,3 +1,4 @@
+import {studentPanel} from './student.js';
 import {createClient} from '@supabase/supabase-js';
 import {el,box,card,fold,message,read,action,btn,field,form,dateTime,relative,upload,signed,fileName} from './ui.js';
 import {resourceLinks,parseResource} from './resources.js';
@@ -27,9 +28,10 @@ let previewSession=null,activeActivity=null,lastResult=null,reviewing=null,examS
 let editing=null;
 let fitOutline=null;addEventListener('resize',()=>fitOutline?.());
 
-function changeCourse(id,asStudent=false){
+let showStudentHome=null,studentTab='Mis cursos';
+function changeCourse(id,asStudent=false,activity=null){
  previewSession=asStudent?{completed:new Set(),scores:new Map(),answers:new Map(),posts:[],events:[]}:null;
- activeActivity=null;lastResult=null;reviewing=null;examScreen=null;editing=null;courseId=id;tab='Contenido';
+ activeActivity=activity;lastResult=null;reviewing=null;examScreen=null;editing=null;courseId=id;tab='Contenido';
  window.scrollTo(0,0);
  return render();
 }
@@ -233,6 +235,14 @@ function setMode(mode){
 async function catalog(){
  const [courses,enrolled,teachers]=await Promise.all([read(db.from('courses').select('*').order('created_at',{ascending:false})),read(db.from('enrolments').select('course_id').eq('student_id',user.id)),read(db.from('teachers').select('user_id'))]);
  const mine=new Set(enrolled.map(e=>e.course_id)),s=box(el('h1','Mis cursos'));
+ const registered=courses.filter(c=>mine.has(c.id)&&c.owner_id!==user.id);
+ if(showStudentHome ?? (registered.length>0 || !teachers.length)){
+   return studentPanel({db,user,enrolled:registered,studentRecord,cover,
+     initial:studentTab,onTab:name=>{studentTab=name},
+     open:(id,activity)=>changeCourse(id,false,activity),
+     showCatalog:()=>{showStudentHome=false;return changeCourse(null)}});
+ }
+ s.prepend(btn('Mi aprendizaje',()=>{showStudentHome=true;return changeCourse(null)}));
  if(teachers.length)s.append(fold('Crear un curso',courseForm()));
  for(const own of [true,false]){
    const items=courses.filter(c=>(c.owner_id===user.id||mine.has(c.id))===own);
@@ -877,7 +887,7 @@ function openNotice(n){
 mainDb.auth.onAuthStateChange((event,session)=>{
  const next=session?.user,current=teacherUser||user;
  if(event==='INITIAL_SESSION'||next?.id!==current?.id){
-   leaveTest();user=next;courseId=null;previewSession=null;setTimeout(render,0);
+   leaveTest();showStudentHome=null;studentTab='Mis cursos';user=next;courseId=null;previewSession=null;setTimeout(render,0);
    if(user)startNotifications(mainDb,user,openNotice);else stopNotifications();
  }
 });
