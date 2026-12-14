@@ -60,7 +60,8 @@ export async function studentPanel({db,user,enrolled,studentRecord,cover,open,in
        meter(c.percent,100,c.title),el('p',c.next?'Siguiente · '+c.next.title:c.eligible?'Curso aprobado':c.items.length?'Revisá el estado de las unidades':'Sin actividades publicadas'),link);
      grid.append(block('learning-course',cover(c),info));
    }
-   body.append(grid,btn('Explorar catálogo',showCatalog));
+   body.append(grid);
+   if(showCatalog)body.append(btn('Explorar catálogo',showCatalog));
  }
  function grades(){
    if(!courses.some(c=>c.assessments.length))empty('Tus tareas y exámenes aparecerán acá.');

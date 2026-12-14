@@ -170,6 +170,7 @@ function courseSettings(course,items){
 }
 
 /* ---------- Alumno de prueba ---------- */
+let previousHome=null;
 const testName='Alumno de prueba';
 const testClient=()=>testDb||=createClient(CAMPUS_URL,CAMPUS_KEY,{auth:{storageKey:'chlms-alumno-prueba',persistSession:true,autoRefreshToken:true}});
 async function startTestStudent(c){
@@ -189,23 +190,33 @@ async function startTestStudent(c){
  const sid=session.user.id;
  const mine=await read(t.from('enrolments').select('course_id').eq('course_id',c.id).eq('student_id',sid));
  if(!mine.length)await read(t.from('enrolments').insert({course_id:c.id}));
+ previousHome={showStudentHome,studentTab,courseId};
+ studentTab='Mis cursos';showStudentHome=true;skipLocks=false;
+ document.querySelector('#bell').hidden=true;
  teacherUser=owner;db=t;user={...session.user,email:testName};testCourse=c.id;
  teacherName=localStorage.getItem('campus-name');localStorage.setItem('campus-name',testName);
- previewSession=null;activeActivity=null;lastResult=null;reviewing=null;examScreen=null;editing=null;courseId=c.id;tab='Contenido';
- window.scrollTo(0,0);return render();
+ return changeCourse(null);
 }
 function leaveTest(){
  if(!testCourse)return null;
  const id=testCourse;
- db=mainDb;user=teacherUser;teacherUser=null;testCourse=null;
+ db=mainDb;user=teacherUser;teacherUser=null;testCourse=null;skipLocks=false;
+ document.querySelector('#bell').hidden=false;
+ showStudentHome=previousHome.showStudentHome;studentTab=previousHome.studentTab;
+ previousHome=null;
  if(teacherName==null)localStorage.removeItem('campus-name');else localStorage.setItem('campus-name',teacherName);
  return id;
 }
-const exitTestStudent=()=>changeCourse(leaveTest());
+function exitTestStudent(){
+ const destination=courseId || previousHome.courseId;
+ leaveTest();
+ return changeCourse(destination);
+}
 async function resetTestStudent(){
  if(!confirm('Se borra el alumno de prueba con todas sus entregas, notas, intentos de examen, mensajes y publicaciones del foro, en todos tus cursos. ¿Empezar de cero?'))return;
- const id=leaveTest();
+ const id=testCourse;
  await read(mainDb.rpc('reset_test_student',{cid:id}));
+ leaveTest();
  await testClient().auth.signOut({scope:'local'}).catch(()=>{});
  message('Listo: el alumno de prueba empieza de cero.');
  return startTestStudent({id});
@@ -213,10 +224,11 @@ async function resetTestStudent(){
 function modeRibbon(){
  const r=el('div',null,'mode-ribbon');r.setAttribute('role','status');
  const text=el('div',null,'mode-ribbon-text');
- text.append(el('strong','🧪 Estás viendo el curso como ALUMNO DE PRUEBA'),el('span','Todo lo que hagas es real: las entregas y exámenes llegan a tu panel docente con notificación.'));
+ text.append(el('strong',courseId?'🧪 Aula del alumno de prueba':'🧪 Panel del alumno de prueba'),el('span','Todo lo que hagas es real: las entregas y exámenes llegan a tu panel docente con notificación.'));
  const skip=btn(skipLocks?'🔓 Bloqueos desactivados':'🔒 Saltar bloqueos',()=>{skipLocks=!skipLocks;return render()},'ribbon-ghost');
  skip.setAttribute('aria-pressed',String(skipLocks));skip.title='Solo para probar: abre las unidades bloqueadas sin aprobar las anteriores (las fechas del servidor siguen valiendo).';
- r.append(text,btn('👩‍🏫 Volver a vista docente',exitTestStudent,'ribbon-main'),skip,btn('↺ Empezar de cero',resetTestStudent,'ribbon-ghost'));
+ r.append(text,btn('👩‍🏫 Volver a vista docente',exitTestStudent,'ribbon-main'));
+ if(courseId)r.append(skip,btn('↺ Empezar de cero',resetTestStudent,'ribbon-ghost'));
  return r;
 }
 function viewSwitch(id,current){
@@ -236,11 +248,12 @@ async function catalog(){
  const [courses,enrolled,teachers]=await Promise.all([read(db.from('courses').select('*').order('created_at',{ascending:false})),read(db.from('enrolments').select('course_id').eq('student_id',user.id)),read(db.from('teachers').select('user_id'))]);
  const mine=new Set(enrolled.map(e=>e.course_id)),s=box(el('h1','Mis cursos'));
  const registered=courses.filter(c=>mine.has(c.id)&&c.owner_id!==user.id);
- if(showStudentHome ?? (registered.length>0 || !teachers.length)){
-   return studentPanel({db,user,enrolled:registered,studentRecord,cover,
+ if(testCourse || (showStudentHome ?? (registered.length>0 || !teachers.length))){
+   const panel=await studentPanel({db,user,enrolled:registered,studentRecord,cover,
      initial:studentTab,onTab:name=>{studentTab=name},
      open:(id,activity)=>changeCourse(id,false,activity),
-     showCatalog:()=>{showStudentHome=false;return changeCourse(null)}});
+     showCatalog:testCourse?null:()=>{showStudentHome=false;return changeCourse(null)}});
+   return testCourse?box(modeRibbon(),panel):panel;
  }
  s.prepend(btn('Mi aprendizaje',()=>{showStudentHome=true;return changeCourse(null)}));
  if(teachers.length)s.append(fold('Crear un curso',courseForm()));
@@ -841,7 +854,7 @@ async function classroom(id){
  hero.append(btn('▶ Presentación del curso',()=>showPresentation(c),'intro-button'));
  if(teacher&&!hasIntro(c))hero.append(el('small','Tip: agregá portada, video o presentación en «Título y descripción del curso».','hero-tip'));
  const tools=el('nav',null,'room-tools');
- tools.append(btn('← Mis cursos',()=>changeCourse(leaveTest()&&null)));
+ tools.append(btn(testCourse?'← Mi aprendizaje':'← Mis cursos',()=>{studentTab='Mis cursos';return changeCourse(null)}));
  if(owner||testCourse)tools.append(viewSwitch(id,mode));
  const s=box();
  if(testCourse)s.append(modeRibbon());
@@ -871,12 +884,12 @@ async function classroom(id){
 
 async function render(){
  const n=++version;logout.hidden=!user;
- if(!courseId)setMode('');
+ if(!courseId)setMode(testCourse?'test':'');
  try{
    const screen=certCode?await verifyView(mainDb,certCode):!user?login():courseId?await classroom(courseId):await catalog();
    if(n===version)app.replaceChildren(screen);
  }catch(e){
-   if(n===version){app.replaceChildren(btn('Volver al campus',()=>changeCourse(null)));message(e.message)}
+   if(n===version){app.replaceChildren(testCourse?btn('Volver a vista docente',exitTestStudent):btn('Volver al campus',()=>changeCourse(null)));message(e.message)}
  }
 }
 function openNotice(n){
