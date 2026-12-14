@@ -946,3 +946,22 @@ summary.fold-with-icon{list-style:none}
  .qx-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
  .qx-sum{white-space:normal}
 }
+/* Certificados (docente) */
+.certs-head{display:grid;gap:6px}
+.certs-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.certs-scroll{overflow-x:auto}
+.certs-table{width:100%;border-collapse:collapse}
+.certs-table th,.certs-table td{text-align:left;padding:10px 8px;border-bottom:1px solid #e3ebe4;vertical-align:middle}
+.certs-table th{font-size:.8rem;color:#4c5f58}
+.certs-code{font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em}
+.certs-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.certs-actions button{min-height:40px}
+.certs-waiting{margin:0;padding-left:20px;display:grid;gap:4px}
+@media(max-width:700px){
+ .certs-table thead{display:none}
+ .certs-table,.certs-table tbody,.certs-table tr,.certs-table td{display:block;width:100%}
+ .certs-table tr{padding:8px 0;border-bottom:1px solid #e3ebe4}
+ .certs-table td{border:0;padding:3px 0;display:flex;gap:8px}
+ .certs-table td[data-label]:not([data-label=""])::before{content:attr(data-label);min-width:84px;font-size:.8rem;color:#4c5f58}
+ .certs-actions{justify-content:flex-start}
+}

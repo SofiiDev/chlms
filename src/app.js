@@ -5,7 +5,7 @@ import {practiceBoard,guidedQuiz,cardDeck,reviewLink} from './drills.js';
 import {gradable,readable,standing,statusText,reviewFor} from './progress.js';
 import {labels,symbols,creator,editor} from './builders.js';
 import {calendarView} from './calendar.js';
-import {gradesView} from './grades.js';
+import {gradesView,certificatesView} from './grades.js';
 import {forumView} from './forum.js';
 import {youtubePlayer,filePlayer,watched} from './player.js';
 import {examRunner} from './exam.js';
@@ -849,11 +849,12 @@ async function classroom(id){
    warn.classList.add('test-unavailable');s.append(warn);
  }else if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «🧪 Alumno de prueba».','preview-note'));
  const tabs=el('nav',null,'tabs');tabs.setAttribute('aria-label','Secciones del aula');
- for(const label of ['Contenido','Calendario','Calificaciones','Foro']){
+ for(const label of ['Contenido','Calendario','Calificaciones','Foro',...(teacher?['Certificados']:[])]){
    const b=btn(label,()=>{tab=label;return render()});b.setAttribute('aria-pressed',String(tab===label));
    tabs.append(b);
  }
- const view=tab==='Contenido'?content(ctx):tab==='Calendario'?calendarView(ctx):tab==='Calificaciones'?gradesView(ctx):forumView(ctx);
+ if(tab==='Certificados'&&!teacher)tab='Contenido';
+ const view=tab==='Contenido'?content(ctx):tab==='Calendario'?calendarView(ctx):tab==='Calificaciones'?gradesView(ctx):tab==='Certificados'?certificatesView(ctx):forumView(ctx);
  const panel=await view;panel.classList?.add('tab-panel');
  s.append(tabs,panel);return s;
 }

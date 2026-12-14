@@ -165,6 +165,17 @@ Todas admiten una imagen en el enunciado y una explicación que se muestra al co
 
 Antes de usarlas, corré `supabase/migrations/018_question_types.sql`. La migración agrega `evaluate_answers` y amplía `split_items`. `evaluate_test` sigue funcionando para lo ya publicado. Sin la migración solo se guardan preguntas de opción única.
 
+## Certificados (pestaña del docente)
+
+En el aula, el docente tiene la pestaña **Certificados** con lo siguiente:
+
+- Cómo se emiten: solos, cuando el estudiante aprueba todas las unidades.
+- «👁 Ver cómo queda el certificado», con datos de muestra.
+- Cuántos se emitieron y la lista de emitidos, con nombre, nota, fecha y código. Cada uno se puede abrir con «Ver» y tiene «Copiar verificación».
+- Quiénes aprobaron y todavía no lo pidieron.
+
+No necesita migraciones nuevas: usa la tabla de la migración 011.
+
 ## Edición del curso desde el recorrido (docente)
 
 Todo se edita desde el panel «Recorrido del curso»:

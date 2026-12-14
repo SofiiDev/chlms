@@ -3,6 +3,7 @@ import {el,box,card,read,btn,form,field,message} from './ui.js';
 
 const longDate=d=>new Date(d).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
 const verifyUrl=code=>location.origin+location.pathname+'?cert='+encodeURIComponent(code);
+export const verifyLink=verifyUrl;
 
 /** Tarjeta que aparece cuando el alumno aprobó todas las unidades. */
 export function certificateCard(ctx,st,suggestedName=''){
@@ -42,7 +43,7 @@ export function certificateSheet(cert){
 }
 
 /** Muestra el certificado con opciones para descargarlo (PDF desde la impresión) y compartir la verificación. */
-export function showCertificate(cert){
+export function showCertificate(cert,{sample=false}={}){
  const dialog=el('dialog',null,'cert-dialog');dialog.setAttribute('aria-label','Certificado de '+cert.course_title);
  const close=btn('✕',()=>dialog.close(),'intro-close');close.setAttribute('aria-label','Cerrar');
  const tools=el('div',null,'cert-tools');
@@ -50,6 +51,7 @@ export function showCertificate(cert){
    btn('⬇ Descargar PDF',()=>{document.body.classList.add('print-cert');print();document.body.classList.remove('print-cert')},'primary'),
    btn('🔗 Copiar enlace de verificación',async()=>{await navigator.clipboard.writeText(verifyUrl(cert.code));message('Enlace copiado.')}));
  tools.append(el('small','Para guardarlo como PDF elegí «Guardar como PDF» en la ventana de impresión.','muted'));
+ if(sample){tools.replaceChildren(el('p','Ejemplo con datos de muestra: cada estudiante recibe el suyo con su nombre, su nota final, la fecha y un código propio.','muted'))}
  dialog.append(close,certificateSheet(cert),tools);
  dialog.addEventListener('close',()=>dialog.remove());
  document.body.append(dialog);dialog.showModal();

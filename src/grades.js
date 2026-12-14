@@ -3,6 +3,7 @@
 import {el,box,card,fold,btn,field,form,read,dateTime,signed,fileName,message} from './ui.js';
 import {gradable,standing,statusText,unitOrder} from './progress.js';
 import {labels} from './builders.js';
+import {showCertificate,verifyLink} from './certificate.js';
 
 async function all(make){
  const out=[];
@@ -16,6 +17,53 @@ function ring(value,label){
 }
 function chip(status){return el('span',statusText[status],'status-chip '+status)}
 
+/** Certificados del curso (docente): emitidos, quiénes aprobaron sin pedirlo y vista previa. */
+export async function certificatesView(ctx){
+ const {db,course}=ctx,pass=course.passing_score??60;
+ const [certs,book]=await Promise.all([
+   read(db.from('certificates').select('*').eq('course_id',course.id).order('issued_at',{ascending:false})).catch(()=>null),
+   loadBook(ctx).catch(()=>null)
+ ]);
+ const wrap=box();
+ const head=card(el('span','🎓','cert-card-icon'),el('h3','Certificados del curso'),
+   el('p','Se emiten solos: cuando un estudiante aprueba todas las unidades (cada una con promedio de '+pass+' o más y nada pendiente de corrección), le aparece «🎓 Obtener certificado» arriba del aula. Escribe su nombre y descarga el certificado con un código que cualquiera puede verificar.','muted'));
+ head.classList.add('certs-head');
+ const sample={student_name:'Nombre y apellido del estudiante',course_title:course.title,grade:pass+25>100?100:pass+25,issued_at:new Date().toISOString(),code:'EJEMPLO000'};
+ const tools=el('div',null,'certs-tools');
+ tools.append(btn('👁 Ver cómo queda el certificado',()=>showCertificate(sample,{sample:true}),'primary'));
+ head.append(tools);wrap.append(head);
+ if(certs==null){wrap.append(card(el('p','No se pudieron leer los certificados. Revisá que esté corrida la migración 011_certificates.sql.','muted')));return wrap}
+ const kpis=el('div',null,'kpis');
+ const issuedIds=new Set(certs.map(c=>c.student_id));
+ const waiting=(book?.rows||[]).filter(r=>r.st.units.length&&r.st.units.every(u=>u.status==='approved')&&!issuedIds.has(r.id));
+ for(const [label,value,hint] of [['Emitidos',certs.length,'certificados'],['Aprobaron sin pedirlo',waiting.length,'todavía no lo descargaron'],['Estudiantes',book?.students.length??'—','inscriptos']]){
+   const k=el('div',null,'kpi');k.append(el('small',label),el('strong',String(value)),el('span',hint));kpis.append(k);
+ }
+ wrap.append(kpis);
+ const list=card(el('h3','Emitidos'));
+ if(!certs.length)list.append(el('p','Todavía nadie obtuvo el certificado de este curso.','muted'));
+ else{
+   const table=el('table',null,'certs-table');const thead=el('thead'),tr=el('tr');
+   for(const h of ['Estudiante','Nota','Fecha','Código',''])tr.append(el('th',h));thead.append(tr);
+   const tbody=el('tbody');
+   for(const c of certs){
+     const row=el('tr');
+     const acts=el('td',null,'certs-actions');
+     acts.append(btn('Ver',()=>showCertificate(c)),btn('🔗 Copiar verificación',async()=>{await navigator.clipboard.writeText(verifyLink(c.code));message('Enlace de verificación copiado.')}));
+     row.append(el('td',c.student_name),el('td',c.grade!=null?c.grade+' / 100':'—'),el('td',new Date(c.issued_at).toLocaleDateString('es-AR')),el('td',c.code,'certs-code'),acts);
+     for(const [i,td] of [...row.children].entries())td.dataset.label=['Estudiante','Nota','Fecha','Código',''][i];
+     tbody.append(row);
+   }
+   table.append(thead,tbody);const sc=el('div',null,'certs-scroll');sc.append(table);list.append(sc);
+ }
+ wrap.append(list);
+ if(waiting.length){
+   const w=card(el('h3','Aprobaron y todavía no lo pidieron'),el('p','Ya pueden descargarlo desde el aula. Podés avisarles por el foro o por mensaje.','muted'));
+   const ul=el('ul',null,'certs-waiting');for(const r of waiting)ul.append(el('li',r.name+(r.st.overall!=null?' · promedio '+r.st.overall:'')));
+   w.append(ul);wrap.append(w);
+ }
+ return wrap;
+}
 export async function gradesView(ctx){
  return ctx.teacher?teacherBook(ctx):studentReport(ctx);
 }
@@ -51,8 +99,9 @@ function studentReport(ctx){
 }
 
 // ---------- Docente ----------
-async function teacherBook(ctx){
- const {db,course,items}=ctx,pass=course.passing_score??60;
+/** Datos del curso para el docente: inscriptos, entregas y estado de cada estudiante. */
+async function loadBook(ctx){
+ const {db,course,items}=ctx;
  const [roster,completions,submissions,attempts]=await Promise.all([
    read(db.rpc('course_roster',{cid:course.id})),
    all(()=>db.from('completions').select('activity_id,student_id,score,activities!inner(course_id)').eq('activities.course_id',course.id)),
@@ -68,6 +117,11 @@ async function teacherBook(ctx){
  for(const c of completions){const r=rec.get(c.student_id);if(!r)continue;r.done.add(c.activity_id);if(c.score!=null)r.scores.set(c.activity_id,c.score)}
  for(const s of submissions){const r=rec.get(s.student_id);if(!r)continue;r.done.add(s.activity_id);r.scores.set(s.activity_id,s.grade)}
  const rows=students.map(id=>({id,name:names.get(id)||'Estudiante',st:standing(course,items,rec.get(id),{}),rec:rec.get(id)}));
+ return {roster,completions,submissions,attempts,visits,names,students,rec,rows};
+}
+async function teacherBook(ctx){
+ const {db,course,items}=ctx,pass=course.passing_score??60;
+ const {roster,completions,submissions,attempts,visits,names,students,rec,rows}=await loadBook(ctx);
  const pending=submissions.filter(s=>s.grade==null);
  const finished=rows.filter(r=>r.st.units.length&&r.st.units.every(u=>u.status==='approved')).length;
  const avgs=rows.map(r=>r.st.overall).filter(x=>x!=null);
