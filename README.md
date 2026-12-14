@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` y `supabase/migrations/009_retakes_intro_email.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` `supabase/migrations/009_retakes_intro_email.sql` y `supabase/migrations/010_step_lock.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -89,6 +89,11 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
   2. En el editor SQL de Supabase: `select vault.create_secret('TU_API_KEY','resend_api_key');`
   3. Sin dominio propio, Resend solo entrega a la dirección dueña de la cuenta. Con un dominio verificado: `update public.app_config set value='Cheap LMS <avisos@tudominio.com>' where key='email_from';`
   4. Los envíos se pueden revisar en `net._http_response` y en el panel de Resend.
+
+## Avance paso a paso y capturas en exámenes (migración 010)
+
+- **Avance paso a paso:** el alumnado no puede abrir una actividad hasta completar la anterior: marcar la lección, terminar el ejercicio, enviar la entrega o rendir el examen. Viene activado y se desactiva en «⚙ Configurar curso → Reglas de avance». Funciona sin la migración; la migración 010 hace falta solo para poder desactivarlo.
+- **Capturas de pantalla en exámenes:** con Imprimir pantalla se ocultan las preguntas, se reemplaza el portapapeles y se registra el incidente. Con Windows+Shift (Recortes) o Cmd+Shift (Mac) las preguntas se ocultan antes de la captura. La impresión sale en blanco. Ninguna página web puede impedir del todo una captura: en celulares no se puede detectar, y la marca de agua con el nombre del estudiante sirve como disuasión.
 
 ## Vista previa sin Supabase
 

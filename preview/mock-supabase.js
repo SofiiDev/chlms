@@ -32,7 +32,7 @@ function onSubmission(sub,old){
 }
 
 const defaults={
- courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',created_at:now(),sequential:false,passing_score:60,module_order:[],unit_dates:{}}),
+ courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',created_at:now(),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}),
  enrolments:()=>({student_id:uid(),enrolled_at:now()}),
  activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,lockdown:true,block_split:true,max_away_seconds:null,retakes:0,retake_only_failed:true}),
  notifications:()=>({id:crypto.randomUUID(),created_at:now(),read_at:null}),

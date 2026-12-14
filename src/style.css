@@ -387,7 +387,7 @@ body.exam-mode .reader>*:not(.exam-card):not(section:has(.exam-card)){display:no
 .lock-reasons li{padding:10px 14px;border-radius:10px;background:#f1f5ee;line-height:1.45}
 .lock-note{display:block;margin:4px 12px 8px;line-height:1.4}
 .step-flag.date{font-size:.72rem;white-space:nowrap;color:#2f4f80}
-.exam-card.running{overflow:clip}body.exam-mode{overflow-x:hidden}
+.exam-card.running{overflow:clip}body.exam-mode{overflow-x:visible}
 
 /* ===== Modos: docente / alumno de prueba / vista rápida ===== */
 .mode-pill{padding:5px 12px;border-radius:99px;font-size:.8rem!important;font-weight:700;opacity:1!important;white-space:nowrap}
@@ -547,7 +547,12 @@ body.exam-mode .exam-screen-bar{display:none}
 .exam-entry-grade{font-weight:700;color:#7a5a10}.exam-entry-grade.pass{color:#24572f}
 .exam-entry .primary{margin-top:8px}
 @media(max-width:600px){.exam-entry .primary{width:100%}.reader.exam-screen{padding:18px 14px}}
-html,body{overflow-x:clip}
+html{overflow-x:clip}
 @media(max-width:400px){header{gap:8px;padding-inline:12px}#brand{min-width:0;font-size:1.05rem;gap:8px}#brand i{width:34px;height:34px;line-height:34px;flex:none}#logout{padding:6px 10px;font-size:.8rem;flex:none}#bell{flex:none;padding:6px 10px}#brand{font-size:0}.mode-pill{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 input[type=radio],input[type=checkbox]{flex:none}
 .author-badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#183936;color:#fff;font-size:.7rem;font-weight:700;vertical-align:middle}
+@supports not (overflow:clip){.exam-card.running{overflow:visible}html{overflow-x:hidden}}
+.exam-card.running.capture-guard .exam-sheet,.exam-card.running.capture-guard .exam-nav{filter:blur(18px);opacity:.15}
+@media print{body.exam-mode main{display:none!important}body.exam-mode:after{content:"La impresión está deshabilitada durante el examen.";display:block;padding:40px;font:20px sans-serif}}
+.next-hint{flex-basis:100%;text-align:right;margin:0;color:#7a5a10;font-weight:600}
+.lesson-nav{flex-wrap:wrap}

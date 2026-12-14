@@ -41,9 +41,19 @@ export function standing(course,items,record,{pendingPasses=false,now=Date.now()
  }
  const scheduled=items.filter(a=>a.available_at&&Date.parse(a.available_at)>now);
  const locked=new Set([...units.filter(u=>u.locked).flatMap(u=>u.items.map(a=>a.id)),...scheduled.map(a=>a.id)]);
+ // Avance paso a paso: no se abre una actividad hasta completar la anterior (entregar, terminar el ejercicio, etc.).
+ const stepBlock=new Map();
+ if(course.step_lock!==false){
+   let first=null;
+   for(const a of units.flatMap(u=>u.items)){
+     if(locked.has(a.id))continue;
+     if(first){locked.add(a.id);stepBlock.set(a.id,first);continue}
+     if(!record.done.has(a.id))first=a;
+   }
+ }
  const graded=units.map(u=>u.average).filter(x=>x!=null);
  const overall=graded.length?Math.round(graded.reduce((s,x)=>s+x,0)/graded.length):null;
- return {units,locked,overall,pass};
+ return {units,locked,overall,pass,stepBlock};
 }
 
 export const statusText={approved:'Aprobada',progress:'En curso',grading:'Por corregir',failed:'A recuperar',locked:'Bloqueada',scheduled:'Programada'};

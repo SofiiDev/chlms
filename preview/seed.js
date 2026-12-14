@@ -96,8 +96,8 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
  ];
  return {
    courses:[
-     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf'},
-     {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,passing_score:60,module_order:[],unit_dates:{}}
+     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,step_lock:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf'},
+     {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}
    ],
    teachers:[{user_id:T}],
    enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,exam_items,

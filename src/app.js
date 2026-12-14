@@ -141,10 +141,13 @@ function courseForm(course){
 function courseSettings(course,items){
  const rules=form('Reglas de avance',[
    field('sequential','Desbloquear las unidades a medida que se aprueban','checkbox',course.sequential),
+   field('step_lock','Exigir completar cada actividad (entregas, ejercicios, lecciones) para pasar a la siguiente','checkbox',course.step_lock!==false),
    field('passing_score','Nota mínima para aprobar una unidad (promedio de ejercicios, evaluaciones y tareas)','number',course.passing_score??60,{min:0,max:100}),
    el('small','Para aprobar una unidad hay que completar todas sus actividades y alcanzar el promedio. Las tareas cuentan cuando están corregidas.','hint')
  ],'Guardar reglas',async v=>{
-   await read(db.from('courses').update({sequential:!!v.sequential,passing_score:Number(v.passing_score)}).eq('id',course.id));await render();
+   const rules={sequential:!!v.sequential,passing_score:Number(v.passing_score)};if('step_lock' in course)rules.step_lock=!!v.step_lock;
+   else if(!v.step_lock)throw Error('Para desactivar el avance paso a paso, primero corré la migración 010_step_lock.sql en Supabase.');
+   await read(db.from('courses').update(rules).eq('id',course.id));await render();
  });
  const units=unitOrder(course,items),order=el('ol',null,'unit-order');
  units.forEach((u,i)=>{
@@ -519,6 +522,8 @@ async function content(ctx){
  const quote=list=>list.map(x=>'«'+x.title+'»').join(', ');
  const lockReasons=(u,row)=>{
    const out=[];
+   const prev=row&&st.stepBlock.get(row.id);
+   if(prev)out.push('☐ Primero completá «'+prev.title+'»'+(prev.kind==='assignment'?' (enviá la entrega)':prev.kind==='exam'?' (rendí el examen)':['exercise','practice','cards'].includes(prev.kind)?' (terminá el ejercicio)':' (marcala como completada)')+'.');
    if(row?.available_at&&Date.parse(row.available_at)>Date.now())out.push('📅 Se desbloquea el '+when(row.available_at)+'.');
    if(u?.waiting)out.push('📅 La unidad se desbloquea el '+when(u.opensAt)+'.');
    const b=u?.blockedBy;
@@ -686,7 +691,8 @@ async function content(ctx){
  if(pos<ordered.length-1){
    const next=ordered[pos+1],locked=isLocked(next.id);
    const b=btn(locked?'🔒 Siguiente':'Siguiente →',()=>open(next.id));
-   if(locked){b.disabled=true;b.title='Se desbloquea al aprobar la unidad o en la fecha programada'}
+   if(locked){b.disabled=true;b.title=st.stepBlock.has(next.id)?'Completá esta actividad para seguir':'Se desbloquea al aprobar la unidad o en la fecha programada'}
+   if(locked&&st.stepBlock.get(next.id)?.id===a.id)nav.append(el('small','Completá esta actividad para pasar a la siguiente.','next-hint'));
    nav.append(b);
  }
  viewer.append(nav);

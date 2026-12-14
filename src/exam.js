@@ -7,6 +7,8 @@ import {el,box,card,read,dateTime,relative,message} from './ui.js';
 function seeded(text){let h=1779033703^text.length;for(const c of text){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}
  return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
 function order(n,rand,on){const a=[...Array(n).keys()];if(!on)return a;for(let i=n-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// Fechas del servidor (con microsegundos y zona «+00») leídas igual en todos los navegadores, incluido Safari de iPhone.
+const parseTime=v=>{if(!v)return NaN;const t=String(v).trim().replace(' ','T').replace(/(\.\d{3})\d+/,'$1').replace(/([+-]\d{2})(\d{2})?$/,(m,h,mm)=>h+':'+(mm||'00'));return Date.parse(/[zZ]|[+-]\d{2}:\d{2}$/.test(t)?t:t+'Z')};
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
 
 /** Reglas visibles antes de empezar. */
@@ -53,8 +55,8 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
  };
 
  function run(session){
-   const items=session.items||[],n=items.length,serverNow=Date.parse(session.server_now),offset=Number.isFinite(serverNow)?serverNow-Date.now():0;
-   const deadline=session.deadline?Date.parse(session.deadline):null;
+   const items=session.items||[],n=items.length,serverNow=parseTime(session.server_now),offset=Number.isFinite(serverNow)?serverNow-Date.now():0;
+   const parsed=parseTime(session.deadline),deadline=Number.isFinite(parsed)?parsed:null;
    // Cada intento (examen o recuperatorio) tiene su propio orden de preguntas y de opciones.
    const attemptNo=session.preview?wanted:(session.attempt_no||1);
    const plan=k=>{const r=seeded(user.id+':'+a.id+':'+k),q=order(n,r,a.shuffle_items||k>1);return {q,o:items.map(x=>order(x.options.length,r,a.shuffle_items||k>1))}};
@@ -162,9 +164,28 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
    on(document,'contextmenu',e=>e.preventDefault());
    on(document,'keydown',e=>{
      const k=e.key.toLowerCase();
-     if((e.ctrlKey||e.metaKey)&&['c','x','v','p','s','u','a'].includes(k)){e.preventDefault();incident('atajo','Ese atajo de teclado está deshabilitado durante el examen.')}
-     if(k==='printscreen'){incident('captura','Las capturas de pantalla quedan registradas.')}
+     const snip=(e.metaKey||k==='meta'||k==='os')&&(e.shiftKey||k==='shift')&&['s','3','4','5','6'].includes(k);
+     if(!snip&&(e.ctrlKey||e.metaKey)&&['c','x','v','p','s','u','a'].includes(k)){e.preventDefault();incident('atajo','Ese atajo de teclado está deshabilitado durante el examen.')}
+     if(k==='printscreen'){e.preventDefault();capture(true)}
+     // Win+Shift (Recortes) o Cmd+Shift (Mac): se ocultan las preguntas antes de que llegue la captura.
+     if((e.metaKey||k==='meta'||k==='os')&&(e.shiftKey||k==='shift')){shot(true);if(['s','3','4','5','6'].includes(k)){e.preventDefault();capture(false)}}
+     else if(k==='meta'||k==='os')shot(true);
    });
+   on(document,'keyup',e=>{
+     const k=e.key.toLowerCase();
+     // En Windows la tecla Imprimir pantalla suele llegar solo al soltarse.
+     if(k==='printscreen')capture(true);
+     if(k==='meta'||k==='os'||k==='shift')setTimeout(()=>shot(false),700);
+   });
+   // Bloqueo de capturas: lo que se puede hacer desde una página web.
+   let guardTimer=null;
+   function shot(on){clearTimeout(guardTimer);area.classList.toggle('capture-guard',on);if(on)guardTimer=setTimeout(()=>area.classList.remove('capture-guard'),4000)}
+   function capture(wipe){
+     shot(true);
+     // Reemplaza la imagen copiada al portapapeles por un aviso.
+     if(wipe)navigator.clipboard?.writeText?.('Las capturas de pantalla están prohibidas durante el examen.').catch(()=>{});
+     incident('captura','Las capturas de pantalla están prohibidas durante el examen y quedan registradas.');
+   }
    on(window,'beforeprint',()=>incident('imprimir','Imprimir está deshabilitado durante el examen.'));
    on(window,'beforeunload',e=>{if(!sent){e.preventDefault();e.returnValue=''}});
    on(document,'dragstart',e=>e.preventDefault());
