@@ -30,6 +30,7 @@ let fitOutline=null;addEventListener('resize',()=>fitOutline?.());
 
 let showStudentHome=null,studentTab='Mis cursos';
 function changeCourse(id,asStudent=false,activity=null){
+ if(id!==testCourse)skipLocks=false;
  previewSession=asStudent?{completed:new Set(),scores:new Map(),answers:new Map(),posts:[],events:[]}:null;
  activeActivity=activity;lastResult=null;reviewing=null;examScreen=null;editing=null;courseId=id;tab='Contenido';
  window.scrollTo(0,0);
@@ -208,7 +209,7 @@ function leaveTest(){
  return id;
 }
 function exitTestStudent(){
- const destination=courseId || previousHome.courseId;
+ const destination=courseId===testCourse?courseId:previousHome.courseId;
  leaveTest();
  return changeCourse(destination);
 }
@@ -224,11 +225,11 @@ async function resetTestStudent(){
 function modeRibbon(){
  const r=el('div',null,'mode-ribbon');r.setAttribute('role','status');
  const text=el('div',null,'mode-ribbon-text');
- text.append(el('strong',courseId?'🧪 Aula del alumno de prueba':'🧪 Panel del alumno de prueba'),el('span','Todo lo que hagas es real: las entregas y exámenes llegan a tu panel docente con notificación.'));
+ text.append(el('strong',courseId?'🧪 Aula del alumno de prueba':'🧪 Panel del alumno de prueba'),el('span','Las inscripciones, entregas y exámenes se registran con tu alumno de prueba.'));
  const skip=btn(skipLocks?'🔓 Bloqueos desactivados':'🔒 Saltar bloqueos',()=>{skipLocks=!skipLocks;return render()},'ribbon-ghost');
  skip.setAttribute('aria-pressed',String(skipLocks));skip.title='Solo para probar: abre las unidades bloqueadas sin aprobar las anteriores (las fechas del servidor siguen valiendo).';
  r.append(text,btn('👩‍🏫 Volver a vista docente',exitTestStudent,'ribbon-main'));
- if(courseId)r.append(skip,btn('↺ Empezar de cero',resetTestStudent,'ribbon-ghost'));
+ if(courseId===testCourse)r.append(skip,btn('↺ Empezar de cero',resetTestStudent,'ribbon-ghost'));
  return r;
 }
 function viewSwitch(id,current){
@@ -246,33 +247,48 @@ function setMode(mode){
 
 async function catalog(){
  const [courses,enrolled,teachers]=await Promise.all([read(db.from('courses').select('*').order('created_at',{ascending:false})),read(db.from('enrolments').select('course_id').eq('student_id',user.id)),read(db.from('teachers').select('user_id'))]);
- const mine=new Set(enrolled.map(e=>e.course_id)),s=box(el('h1','Mis cursos'));
+ const mine=new Set(enrolled.map(e=>e.course_id)),s=box(el('h1',testCourse?'Catálogo del campus':'Mis cursos'));
  const registered=courses.filter(c=>mine.has(c.id)&&c.owner_id!==user.id);
- if(testCourse || (showStudentHome ?? (registered.length>0 || !teachers.length))){
+ if(showStudentHome ?? (registered.length>0 || !teachers.length)){
+   if(!testCourse)setMode('student');
    const panel=await studentPanel({db,user,enrolled:registered,studentRecord,cover,
      initial:studentTab,onTab:name=>{studentTab=name},
      open:(id,activity)=>changeCourse(id,false,activity),
-     showCatalog:testCourse?null:()=>{showStudentHome=false;return changeCourse(null)}});
+     showCatalog:()=>{showStudentHome=false;return changeCourse(null)}});
    return testCourse?box(modeRibbon(),panel):panel;
  }
- s.prepend(btn('Mi aprendizaje',()=>{showStudentHome=true;return changeCourse(null)}));
- if(teachers.length)s.append(fold('Crear un curso',courseForm()));
- for(const own of [true,false]){
+ s.prepend(btn('← Mi aprendizaje',()=>{showStudentHome=true;studentTab='Mis cursos';return changeCourse(null)}));
+ if(!testCourse&&!teachers.length)setMode('student');
+ if(!testCourse&&teachers.length)s.append(fold('Crear un curso',courseForm()));
+ for(const own of (testCourse?[false]:[true,false])){
    const items=courses.filter(c=>(c.owner_id===user.id||mine.has(c.id))===own);
-   if(!own)s.append(el('h2','Catálogo del campus'));
+   if(!own&&!testCourse)s.append(el('h2','Catálogo del campus'));
    if(!items.length){s.append(el('p',own?'Todavía no tenés cursos en tu aula.':'No hay cursos disponibles para inscribirse.','muted'));continue}
    const grid=el('div',null,'grid');
    for(const c of items){
      const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
      const links=el('div',null,'course-actions');
-     links.append(btn(own?'Abrir aula':'Inscribirme',async()=>{if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)}));
-     links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(own?'Abrir aula':'Inscribirme',async()=>{document.querySelector('.intro-dialog')?.close();if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)},'primary'))));
+     const label=own?'Abrir aula':'Inscribirme';
+     const client=db;
+     async function enterCourse(){
+       document.querySelector('.intro-dialog')?.close();
+       if(!own){
+         const {error}=await client.from('enrolments').insert({course_id:c.id});
+         if(error && error.code!=='23505')throw error;
+         if(client!==db)return;
+         showStudentHome=true;
+         studentTab='Mis cursos';
+       }
+       await changeCourse(c.id);
+     }
+     links.append(btn(label,enterCourse));
+     links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(label,enterCourse,'primary'))));
      if(c.owner_id===user.id)links.append(btn('🧪 Probar como alumno',()=>startTestStudent(c),'test-button'));
      const tile=card(cover(c),info,links);tile.classList.add('course-tile');grid.append(tile);
    }
    s.append(grid);
  }
- return s;
+ return testCourse?box(modeRibbon(),s):s;
 }
 
 /** Avance del estudiante: actividades hechas, notas y entregas. */
@@ -854,8 +870,8 @@ async function classroom(id){
  hero.append(btn('▶ Presentación del curso',()=>showPresentation(c),'intro-button'));
  if(teacher&&!hasIntro(c))hero.append(el('small','Tip: agregá portada, video o presentación en «Título y descripción del curso».','hero-tip'));
  const tools=el('nav',null,'room-tools');
- tools.append(btn(testCourse?'← Mi aprendizaje':'← Mis cursos',()=>{studentTab='Mis cursos';return changeCourse(null)}));
- if(owner||testCourse)tools.append(viewSwitch(id,mode));
+ tools.append(btn(testCourse?'← Mi aprendizaje':'← Mis cursos',()=>{studentTab='Mis cursos';if(testCourse)showStudentHome=true;return changeCourse(null)}));
+ if(owner||(testCourse&&id===testCourse))tools.append(viewSwitch(id,mode));
  const s=box();
  if(testCourse)s.append(modeRibbon());
  s.append(tools,hero);

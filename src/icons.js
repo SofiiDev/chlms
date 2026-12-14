@@ -25,6 +25,11 @@ export const ICONS={
 };
 // Íconos de interfaz (no aparecen en el selector de secciones temáticas).
 const UI={
+ sprout:{shapes:[P('M12 21v-6C5 15 3 12 3 7c6 0 9 3 9 8zm0-3C12 6 16 3 21 3c0 6-3 9-9 9M7 21h10')]},
+ compass:{shapes:[C(12,12,9.5),P('M17 7l-3 7-7 3 3-7z')]},
+ medal:{shapes:[C(12,15,6.5),P('M9 9L5 3h5l3 5M14 6l2-3h4l-4 7M10 15l1.5 1.5 3-3')]},
+ trophy:{shapes:[P('M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 15v5M7 21h10')]},
+ crown:{shapes:[P('M5 17L2 6l6 5 4-8 4 8 6-5-3 11zM6 21h12')]},
  course:{shapes:[R(3,4,18,16,2.5),P('M7 9h10M7 13h6'),P('M14.5 17.5l1.2-3.3 3.3-3.3 2.1 2.1-3.3 3.3z')]},
  rules:{shapes:[P('M4 7h9M17 7h3M4 17h3M11 17h9'),C(15,7,2),C(9,17,2)]}
 };

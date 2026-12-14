@@ -2,6 +2,9 @@ import {el,box,btn,read} from './ui.js';
 import {standing,gradable} from './progress.js';
 import {certificateCard,existingCertificate,showCertificate} from './certificate.js';
 
+import {badge} from './icons.js';
+import {levels,learningProgress} from './levels.js';
+
 async function courseStats(db,user,course,studentRecord) {
  const [activities,{record,answers},certificate]=await Promise.all([
    read(db.from('activities').select('id,title,module,kind,available_at,position,created_at').eq('course_id',course.id).order('position').order('created_at').order('id')),
@@ -30,7 +33,7 @@ export async function studentPanel({db,user,enrolled,studentRecord,cover,open,in
  const perfect=graded.filter(i=>i.grade===100).length;
  const practice=done.filter(i=>['practice','exercise'].includes(i.kind)).length;
  const finished=courses.filter(c=>c.eligible).length;
- const points=done.length*10+perfect*10+finished*30;
+ const {points,completed,current,next}=learningProgress(courses);
  const badges=[
    ['Primer paso','Completá una actividad',done.length,1,'✦'],
    ['En práctica','Resolvé tres prácticas o ejercicios',practice,3,'◆'],
@@ -45,8 +48,10 @@ export async function studentPanel({db,user,enrolled,studentRecord,cover,open,in
  const panel=block('student-panel');
  const hero=block('student-hero',
    box(el('small','MI CAMPUS'),el('h1','Mi aprendizaje'),el('p',courses.length+(courses.length===1?' curso · ':' cursos · ')+done.length+(done.length===1?' actividad completada':' actividades completadas'))),
-   block('level',el('strong','Nivel '+(1+Math.floor(points/100))),el('span',points+' XP'),
-     meter(points%100,100,'Avance al siguiente nivel'),el('small',(100-points%100)+' XP para subir de nivel')));
+   block('level',
+     block('level-title',badge(current.icon,current.color),el('strong',current.name),el('span',points+' XP')),
+     meter(next?points-current.min:1,next?next.min-current.min:1,'Avance de nivel'),
+     el('small',next?(next.min-points)+' XP para llegar a '+next.name:'¡Llegaste al nivel máximo!')));
  const tabs=el('nav',null,'student-tabs'),body=box();
  tabs.setAttribute('aria-label','Panel del alumno');
  panel.append(hero,tabs,body);
@@ -61,7 +66,7 @@ export async function studentPanel({db,user,enrolled,studentRecord,cover,open,in
      grid.append(block('learning-course',cover(c),info));
    }
    body.append(grid);
-   if(showCatalog)body.append(btn('Explorar catálogo',showCatalog));
+
  }
  function grades(){
    if(!courses.some(c=>c.assessments.length))empty('Tus tareas y exámenes aparecerán acá.');
@@ -89,7 +94,19 @@ export async function studentPanel({db,user,enrolled,studentRecord,cover,open,in
    }
  }
  function achievements(){
-   body.append(el('p','Sumás 10 XP por actividad, 10 extra por cada nota de 100 y 30 por curso aprobado. Cada 100 XP subís de nivel.'));
+   body.append(el('h2','Niveles de aprendizaje'),
+     el('p','Cada unidad completa y aprobada suma 10 XP una sola vez.'),
+     el('strong',completed+(completed===1?' unidad aprobada':' unidades aprobadas')+' · '+points+' XP'));
+   const ladder=el('ol',null,'level-list');
+   for(const level of levels){
+     const active=level===current;
+     const item=el('li',null,points>=level.min?'reached':'');
+     if(active)item.setAttribute('aria-current','step');
+     item.append(badge(level.icon,level.color,28),el('strong',level.name),
+       el('small',level.min+' XP'),el('small',active?'Nivel actual':points>level.min?'Alcanzado':'Por alcanzar'));
+     ladder.append(item);
+   }
+   body.append(ladder,el('h2','Insignias'));
    const grid=el('div',null,'learning-grid');
    for(const [title,description,value,goal,icon] of badges){
      const unlocked=value>=goal;
@@ -103,6 +120,7 @@ export async function studentPanel({db,user,enrolled,studentRecord,cover,open,in
    for(const label of Object.keys(views)){
      const b=btn(label,()=>draw(label));b.setAttribute('aria-pressed',String(label===name));tabs.append(b);
    }
+   tabs.append(btn('Explorar catálogo',showCatalog,'primary'));
    views[name]();
  }
  draw(initial||'Mis cursos');return panel;
