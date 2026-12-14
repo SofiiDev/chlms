@@ -28,9 +28,8 @@ function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true}={}){
  const fields=[unitField(ctx,a?.module||ctx.unit),field('title','Título','text',a?.title,{maxLength:160}),field('body',body,'textarea',a?.body,{required:bodyRequired})];
  if(kind==='assignment'||kind==='any'){
    const due=field('due_at','Fecha de entrega','datetime-local',localInput(a?.due_at),{required:false});
-   const files=field('accepts_files','Permitir adjuntar un archivo (PDF, Word, imagen, ZIP… hasta 20 MB)','checkbox',a?a.accepts_files:true);
-   if(kind==='any'){due.dataset.only='assignment';files.dataset.only='assignment'}
-   fields.push(due,files);
+   if(kind==='any')due.dataset.only='assignment';
+   fields.push(due);
  }
  fields.push(scheduleField(a));
  if(tests.includes(kind))fields.push(reviewField(ctx,a));
@@ -38,7 +37,7 @@ function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true}={}){
 }
 function values(v,kind){
  const out={module:v.module.trim(),title:v.title.trim(),body:v.body??'',available_at:toIso(v.available_at)};
- if(kind==='assignment'){out.due_at=toIso(v.due_at);out.accepts_files=!!v.accepts_files}
+ if(kind==='assignment')out.due_at=toIso(v.due_at);
  if(tests.includes(kind))out.review_id=v.review_id||null;
  return out;
 }

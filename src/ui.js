@@ -54,6 +54,10 @@ export function relative(date){
  return days>0?'en '+days+' días':'hace '+(-days)+' días';
 }
 
+// Windows a veces no informa el tipo de los .docx o .pdf: se deduce por la extensión.
+const mime={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+ xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',ppt:'application/vnd.ms-powerpoint',
+ pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',zip:'application/zip',txt:'text/plain',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif'};
 /** Sube un archivo al almacenamiento y devuelve su ruta. */
 export async function upload(db,bucket,folder,file,maxMb){
  if(!file||!file.size)return null;
@@ -61,7 +65,7 @@ export async function upload(db,bucket,folder,file,maxMb){
  const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
  const safe=file.name.replace(/\.[^.]*$/,'').normalize('NFD').replace(/[^\w-]+/g,'-').slice(0,60)||'archivo';
  const path=folder+'/'+crypto.randomUUID().slice(0,8)+'-'+safe+'.'+ext;
- await read(db.storage.from(bucket).upload(path,file,{contentType:file.type||undefined}));
+ await read(db.storage.from(bucket).upload(path,file,{contentType:file.type||mime[ext]||'application/octet-stream'}));
  return path;
 }
 /** Firma varias rutas de una vez. Devuelve Map ruta → URL temporal. */

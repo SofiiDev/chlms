@@ -124,12 +124,19 @@ function submission(ctx,a,existing,files){
    return c;
  }
  if(a.due_at&&Date.parse(a.due_at)<Date.now())return card(el('strong','Entrega cerrada'),el('p','La fecha límite fue el '+dateTime(a.due_at)+'. Escribile a tu docente si necesitás una prórroga.','muted'));
- const fields=[field('student_name','Tu nombre','text',localStorage.getItem('campus-name')||'',{maxLength:100}),field('answer',a.accepts_files?'Comentario o respuesta':'Tu respuesta','textarea','',{maxLength:20000})];
- if(a.accepts_files)fields.push(field('file','Archivo entregable (PDF, Word, Excel, PowerPoint, imagen o ZIP · hasta 20 MB)','file','',{accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.zip,.txt'}));
+ const fields=[field('student_name','Tu nombre','text',localStorage.getItem('campus-name')||'',{maxLength:100}),
+   field('file','Archivo (PDF o Word · también Excel, PowerPoint, imagen o ZIP · hasta 20 MB)','file','',{accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.zip,.txt'}),
+   field('answer','Comentario o respuesta (opcional si adjuntás un archivo)','textarea','',{maxLength:20000,required:false})];
+ const picked=el('p',null,'file-picked');
+ fields[1].querySelector('input').onchange=e=>{const file=e.target.files[0];picked.textContent=file?'📎 '+file.name+' · '+(file.size/1048576).toFixed(1)+' MB':''};
+ fields[1].append(picked);
  const f=form('Entregar tarea',fields,'Enviar entrega',async v=>{
    localStorage.setItem('campus-name',v.student_name);
-   if(preview){preview.answers.set(a.id,{activity_id:a.id,title:a.title,student_name:v.student_name,answer:v.answer,grade:null,submitted_at:new Date().toISOString(),file_path:v.file?.size?'vista/'+v.file.name:null});return render()}
-   const file_path=v.file?.size?await upload(db,'submissions',course.id+'/'+a.id+'/'+user.id,v.file,20):null;
+   const hasFile=v.file?.size>0;
+   if(!hasFile&&!v.answer.trim())throw Error('Adjuntá un archivo o escribí tu respuesta.');
+   if(!v.answer.trim())v.answer='Entrega con archivo adjunto: '+v.file.name;
+   if(preview){preview.answers.set(a.id,{activity_id:a.id,title:a.title,student_name:v.student_name,answer:v.answer,grade:null,submitted_at:new Date().toISOString(),file_path:hasFile?'vista/'+v.file.name:null});return render()}
+   const file_path=hasFile?await upload(db,'submissions',course.id+'/'+a.id+'/'+user.id,v.file,20):null;
    await read(db.from('submissions').insert({activity_id:a.id,student_name:v.student_name,answer:v.answer,file_path}));
    await render();
  });
@@ -303,7 +310,7 @@ async function content(ctx){
    if(a.kind==='exercise')viewer.append(a.exercise_mode?drillBoard(ctx,a,images,review):quiz(ctx,a,images,review));
    if(['exam','practice'].includes(a.kind))viewer.append(attempt(ctx,a,saved,images,review));
    if(a.kind==='assignment'&&!teacher)viewer.append(submission(ctx,a,saved,files));
-   if(a.kind==='assignment'&&teacher)viewer.append(el('p',a.accepts_files?'El alumnado entrega texto y un archivo. Corregí desde Calificaciones.':'El alumnado entrega texto. Corregí desde Calificaciones.','muted'));
+   if(a.kind==='assignment'&&teacher)viewer.append(el('p','El alumnado puede adjuntar un archivo (PDF, Word…) y escribir un comentario. Corregí desde Calificaciones.','muted'));
    if(!teacher&&['lesson','video','resource'].includes(a.kind)){
      if(record.done.has(a.id))viewer.append(el('strong','✓ Completada','done-chip'));
      else viewer.append(btn('Marcar como completada',async()=>{await markDone(ctx,a);activeActivity=a.id;await render()},'primary'));

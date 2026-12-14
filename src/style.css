@@ -312,3 +312,4 @@ input[type=file]{padding:10px;background:#f7faf4;border-style:dashed;cursor:poin
 
 @media(max-width:860px){.cal-layout,.chat.with-list{grid-template-columns:1fr}.cal-upcoming{position:static}.chat-people{max-height:260px}.schedule-table{grid-template-columns:1fr 1fr}.schedule-table .td-title{grid-column:1/-1;font-weight:650;margin-top:8px}.schedule-table .th{display:none}}
 @media(max-width:560px){.cal-cell{min-height:54px;padding:4px}.cal-mini{font-size:0;height:6px;padding:0}.cal-more{display:none}.post.reply{margin-left:16px!important}.tabs{grid-template-columns:repeat(3,1fr)}}
+.file-picked{margin:4px 0 0;font-weight:600;color:#20594a}.file-picked:empty{display:none}
