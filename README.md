@@ -52,7 +52,7 @@ La migración 005 agrega todo lo siguiente. Se configura desde el aula docente:
 - **Tareas con entregable.** Toda tarea acepta un archivo de hasta 20 MB (PDF, Word, Excel, PowerPoint, imagen o ZIP), que se guarda en el bucket privado `submissions`. El comentario es opcional si se adjunta un archivo. El docente lo descarga desde Calificaciones.
 - **Calendario.** Muestra entregas, publicaciones programadas, aperturas de unidad y eventos. El docente programa todo desde Calendario → Programación del curso. Cada estudiante puede agendar recordatorios personales.
 - **Calificaciones.** Incluye un resumen, una libreta por unidad o por actividad con exportación CSV, una cola de corrección con devoluciones y, para cada estudiante, un boletín con su avance.
-- **Foro y mensajes.** El foro tiene temas con respuestas, y el docente puede destacar o eliminar mensajes. Mensajes es un chat privado entre el docente y cada estudiante, que usa Supabase Realtime en la tabla `messages`.
+- **Foro.** Es el único canal de comunicación del curso: temas con respuestas, y el docente puede destacar o eliminar mensajes. Los mensajes del docente llevan la insignia «Docente». No hay mensajes directos (la migración 014 los bloquea en la base).
 
 El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los permisos se siguen validando en la base de datos.
 

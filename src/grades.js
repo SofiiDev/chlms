@@ -1,5 +1,5 @@
 // Panel de calificaciones: libreta del docente, cola de corrección y boletín del estudiante.
-// ctx = {db, user, course, teacher, preview, items, open(id), chat(studentId), record, answers}
+// ctx = {db, user, course, teacher, preview, items, open(id), record, answers}
 import {el,box,card,fold,btn,field,form,read,dateTime,signed,fileName,message} from './ui.js';
 import {gradable,standing,statusText,unitOrder} from './progress.js';
 import {labels} from './builders.js';
@@ -102,7 +102,7 @@ async function teacherBook(ctx){
    thead.append(h1,h2);
    for(const r of rows.filter(r=>r.name.toLowerCase().includes(query))){
      const tr=el('tr'),who=el('th');
-     const name=el('button',r.name,'link-button');name.type='button';name.title='Abrir chat';name.onclick=()=>ctx.chat(r.id);
+     const name=el('span',r.name,'student-name');
      who.append(name);tr.append(who);
      for(const u of r.st.units){
        if(detail)for(const a of graded.filter(x=>x.module===u.name)){
@@ -122,7 +122,7 @@ async function teacherBook(ctx){
  }
  drawTable();
  wrap.append(el('h2','Libreta de calificaciones'),tools,scroller,
-   el('p','Verde: aprobado (≥ '+pass+') · Rojo: por debajo del mínimo · ✎: entregado, falta corregir. Tocá un nombre para escribirle.','muted legend-note'));
+   el('p','Verde: aprobado (≥ '+pass+') · Rojo: por debajo del mínimo · ✎: entregado, falta corregir.','muted legend-note'));
 
  // Integridad de exámenes
  if(attempts.length)wrap.append(el('h2','Integridad de exámenes'),integrity(ctx,attempts,names));
@@ -162,8 +162,7 @@ function gradeCard(ctx,s,name,fileUrl,pass){
    await read(ctx.db.from('submissions').update({grade:Number(v.grade),feedback:v.feedback}).eq('activity_id',s.activity_id).eq('student_id',s.student_id));
    message('Corrección guardada para '+name+'.');await ctx.refresh();
  });
- const chat=btn('Escribirle por chat',()=>ctx.chat(s.student_id),'link-button');
- c.append(fold(s.grade==null?'Corregir':'Nota: '+s.grade+' / 100 · '+(s.feedback?'con devolución':'sin devolución'),f,s.grade==null),chat);
+ c.append(fold(s.grade==null?'Corregir':'Nota: '+s.grade+' / 100 · '+(s.feedback?'con devolución':'sin devolución'),f,s.grade==null));
  return c;
 }
 
@@ -252,7 +251,7 @@ function attention(ctx,rows,roster,visits){
  for(const {r,reasons} of list.sort((a,b)=>b.score-a.score)){
    const li=el('li');
    const chips=el('div',null,'attention-reasons');for(const x of reasons)chips.append(el('span',x.text,'reason-chip '+x.kind));
-   li.append(el('strong',r.name),chips,btn('✉ Escribirle',()=>ctx.chat(r.id),'link-button'));
+   li.append(el('strong',r.name),chips);
    ul.append(li);
  }
  panel.append(ul);

@@ -7,7 +7,6 @@ import {labels,symbols,creator,editor} from './builders.js';
 import {calendarView} from './calendar.js';
 import {gradesView} from './grades.js';
 import {forumView} from './forum.js';
-import {chatView,closeChat,unreadCount} from './chat.js';
 import {youtubePlayer,filePlayer,watched} from './player.js';
 import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
@@ -20,11 +19,11 @@ let db=mainDb,testDb=null,teacherUser=null,testCourse=null,teacherName=null,skip
 const app=document.querySelector('#app');
 const logout=document.querySelector('#logout');
 let user,courseId,tab='Contenido',version=0;
-let previewSession=null,activeActivity=null,lastResult=null,reviewing=null,chatWith=null,examScreen=null;
+let previewSession=null,activeActivity=null,lastResult=null,reviewing=null,examScreen=null;
 
 function changeCourse(id,asStudent=false){
  previewSession=asStudent?{completed:new Set(),scores:new Map(),answers:new Map(),posts:[],events:[]}:null;
- activeActivity=null;lastResult=null;reviewing=null;chatWith=null;examScreen=null;courseId=id;tab='Contenido';
+ activeActivity=null;lastResult=null;reviewing=null;examScreen=null;courseId=id;tab='Contenido';
  window.scrollTo(0,0);
  return render();
 }
@@ -201,15 +200,14 @@ async function startTestStudent(c){
  const sid=session.user.id;
  const mine=await read(t.from('enrolments').select('course_id').eq('course_id',c.id).eq('student_id',sid));
  if(!mine.length)await read(t.from('enrolments').insert({course_id:c.id}));
- closeChat(db);
  teacherUser=owner;db=t;user={...session.user,email:testName};testCourse=c.id;
  teacherName=localStorage.getItem('campus-name');localStorage.setItem('campus-name',testName);
- previewSession=null;activeActivity=null;lastResult=null;reviewing=null;chatWith=null;examScreen=null;courseId=c.id;tab='Contenido';
+ previewSession=null;activeActivity=null;lastResult=null;reviewing=null;examScreen=null;courseId=c.id;tab='Contenido';
  window.scrollTo(0,0);return render();
 }
 function leaveTest(){
  if(!testCourse)return null;
- closeChat(db);const id=testCourse;
+ const id=testCourse;
  db=mainDb;user=teacherUser;teacherUser=null;testCourse=null;
  if(teacherName==null)localStorage.removeItem('campus-name');else localStorage.setItem('campus-name',teacherName);
  return id;
@@ -716,15 +714,13 @@ async function content(ctx){
 }
 
 async function classroom(id){
- closeChat(db);
  const c=await read(db.from('courses').select('*').eq('id',id).single()),owner=c.owner_id===user.id,preview=owner?previewSession:null,teacher=owner&&!preview;
  const mode=testCourse?'test':teacher?'teacher':preview?'preview':'student';setMode(mode);
  const items=await read(db.from('activities').select('*').eq('course_id',c.id).order('position').order('created_at').order('id'));
  const {record,answers}=await studentRecord(c,teacher,preview);
  if(!teacher&&!preview)db.rpc('touch_course',{cid:c.id}).then(()=>{},()=>{});
- const ctx={db,user,course:c,teacher,preview,items,record,answers,chatWith,
+ const ctx={db,user,course:c,teacher,preview,items,record,answers,
    open:async aid=>{tab='Contenido';activeActivity=aid;lastResult=null;examScreen=null;await render()},
-   chat:async sid=>{tab='Mensajes';chatWith=sid;await render()},
    refresh:()=>render()};
  if(examScreen&&tab==='Contenido'){
    const panel=await content(ctx);
@@ -759,14 +755,12 @@ async function classroom(id){
      el('small','Alternativa: creá otra cuenta con otro correo en una ventana de incógnito, inscribila en el curso y rendí desde ahí.','muted'));
    warn.classList.add('test-unavailable');s.append(warn);
  }else if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «🧪 Alumno de prueba».','preview-note'));
- const unread=await unreadCount(ctx).catch(()=>0);
  const tabs=el('nav',null,'tabs');tabs.setAttribute('aria-label','Secciones del aula');
- for(const label of ['Contenido','Calendario','Calificaciones','Foro','Mensajes']){
+ for(const label of ['Contenido','Calendario','Calificaciones','Foro']){
    const b=btn(label,()=>{tab=label;return render()});b.setAttribute('aria-pressed',String(tab===label));
-   if(label==='Mensajes'&&unread)b.append(el('span',String(unread),'badge'));
    tabs.append(b);
  }
- const view=tab==='Contenido'?content(ctx):tab==='Calendario'?calendarView(ctx):tab==='Calificaciones'?gradesView(ctx):tab==='Foro'?forumView(ctx):chatView(ctx);
+ const view=tab==='Contenido'?content(ctx):tab==='Calendario'?calendarView(ctx):tab==='Calificaciones'?gradesView(ctx):forumView(ctx);
  const panel=await view;panel.classList?.add('tab-panel');
  s.append(tabs,panel);return s;
 }
