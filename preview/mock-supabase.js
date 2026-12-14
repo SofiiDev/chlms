@@ -273,6 +273,7 @@ export function createClient(_url,_key,opts){
    from:t=>{actor=who;return new Query(t)},
    rpc:async(name,args)=>{await wait(150);actor=who;return rpc[name]?rpc[name](args):fail('RPC desconocida: '+name)},
    storage:{from:storage},
+   functions:{invoke:async(name,{body})=>{await wait(1100);return name==='ai-assist'?ok({blocks:mockAI(body)}):{data:null,error:{name:'FunctionsHttpError',message:'Función desconocida'}}}},
    auth:{
      onAuthStateChange(cb){setTimeout(()=>cb('INITIAL_SESSION',{user:{id:me.id,email:me.email}}),0);return {data:{subscription:{unsubscribe(){}}}}},
      async signOut(o){if(store){who=null;localStorage.removeItem('mock-'+store);return ok(null)}location.search='';return ok(null)},
@@ -303,3 +304,26 @@ function dueReminders(){
  if(n)save();
 }
 setTimeout(dueReminders,0);
+
+// Asistente de IA simulado: en la vista previa no se llama a Claude, se devuelven textos de ejemplo.
+function mockAI({action,instruction='',context:c={}}){
+ const tema=(c.lesson||'el tema').replace(/[¿?]/g,'').toLowerCase();
+ const t=String(c.text||'');
+ const P=text=>({type:'p',text,items:[],ordered:false,tone:'info'});
+ const L=(items,ordered=false)=>({type:'list',text:'',items,ordered,tone:'info'});
+ const N=(text,tone='tip')=>({type:'note',text,items:[],ordered:false,tone});
+ const H=text=>({type:'h',text,items:[],ordered:false,tone:'info'});
+ const sec=(c.section||'').toLowerCase();
+ if(action==='improve')return [P(t.length?`${t.replace(/\s+/g,' ').trim().replace(/^./,m=>m.toUpperCase()).replace(/[.]?$/,'.')} En otras palabras: entender esto te va a permitir tomar mejores decisiones en tu trabajo diario.`:'')];
+ if(action==='simplify')return [P(`Dicho simple: ${t.split(/[.!?]/)[0].trim().toLowerCase()}. Es una idea corta y fácil de aplicar.`)];
+ if(action==='expand')return [P(`${t} Por ejemplo, pensá en una situación de todos los días: antes de empezar una tarea grande, conviene dividirla en pasos chicos y fijarte cuál va primero. Así ves el avance y evitás olvidarte de algo importante.`)];
+ if(action==='shorten')return [P(t.split(/(?<=[.!?])\s/)[0]||t)];
+ if(action==='fix')return [P(t.replace(/\s+/g,' ').replace(/ ,/g,',').trim())];
+ if(action==='continue')return [P(`Ahora que tenés clara esta idea, el siguiente paso es llevarla a la práctica. Elegí una situación concreta de tu semana y aplicá lo que viste en ${tema}.`)];
+ if(/vocab|glosario|término/i.test(sec+instruction))return [L([`**Objetivo**: lo que querés lograr al terminar ${tema}.`,'**Plan**: la lista ordenada de pasos para llegar al objetivo.','**Prioridad**: qué tarea va primero porque es más importante o urgente.','**Plazo**: la fecha límite para terminar una tarea.','**Recurso**: lo que necesitás (tiempo, personas, materiales).','**Seguimiento**: revisar cada tanto si vas según lo planeado.'])];
+ if(/ejemplo/i.test(sec+instruction))return [H('Ejemplos para pensar'),L([`**En casa**: organizar una mudanza aplicando ${tema}.`,'**En el trabajo**: preparar una entrega con fecha fija y varias personas.','**En el estudio**: repartir los temas de un examen en las semanas que quedan.']),N('Elegí el ejemplo que más se parezca a tu situación y probalo esta semana.')];
+ if(/resumen/i.test(sec+instruction))return [L([`${tema} sirve para ordenar lo que hay que hacer y anticipar problemas.`,'Dividir en pasos chicos hace que todo sea más manejable.','Revisar el avance permite corregir a tiempo.']),N('Si tenés que quedarte con una sola idea: primero pensá, después hacé.','info')];
+ if(/reflex|pregunta/i.test(sec+instruction))return [L([`¿En qué situación reciente te hubiera servido ${tema}?`,'¿Qué paso te cuesta más y por qué?','¿Qué vas a hacer distinto a partir de esta lección?'],true)];
+ if(/error/i.test(sec+instruction))return [L(['**Querer hacer todo a la vez**: elegí una prioridad y avanzá de a un paso.','**No dejar margen**: sumá tiempo extra para imprevistos.','**No revisar**: agendá un momento fijo para ver cómo vas.']),N('Equivocarse es parte del proceso: lo importante es detectarlo a tiempo.','warn')];
+ return [H(`¿Para qué sirve ${tema}?`),P(`En esta lección vas a ver **${tema}** y por qué te puede ahorrar tiempo y dolores de cabeza. La idea es simple: pensar antes de actuar para que cada paso tenga sentido.`),P('Imaginá que tenés que organizar un cumpleaños para el sábado. Si anotás qué hace falta, quién se encarga de cada cosa y para cuándo, todo sale mejor que si improvisás a último momento.'),N('Al terminar vas a poder aplicar estas ideas a un caso propio. [completar con el objetivo de la unidad]','info')];
+}

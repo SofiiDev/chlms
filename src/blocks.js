@@ -3,6 +3,7 @@
 import {el,upload,signed,message} from './ui.js';
 import {parseResource,resourceLinks} from './resources.js';
 import {ICONS,COLORS,icon,badge,colorOf} from './icons.js';
+import {askAI} from './ai.js';
 
 export const TYPES={
  h:{icon:'H',label:'Título',group:'Texto',make:()=>({text:'',level:2})},
@@ -24,6 +25,19 @@ const TONES={info:['💡','Para tener en cuenta'],tip:['✅','Consejo'],warn:['�
 const MAX_DEPTH=3,MAX_BLOCKS=300;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const newBlock=t=>({id:uid(),t,...TYPES[t].make()});
+/** Bloques que devuelve la IA → bloques del editor (solo tipos simples, con límites). */
+export function fromAI(raw){
+ const out=[];
+ for(const x of (raw||[]).slice(0,40)){
+   const text=String(x?.text??'').slice(0,8000);
+   if(x?.type==='h'&&text.trim())out.push({...newBlock('h'),text:text.slice(0,200)});
+   else if(x?.type==='p'&&text.trim())out.push({...newBlock('p'),text});
+   else if(x?.type==='quote'&&text.trim())out.push({...newBlock('quote'),text});
+   else if(x?.type==='note'&&text.trim())out.push({...newBlock('note'),tone:['info','tip','warn'].includes(x.tone)?x.tone:'info',text});
+   else if(x?.type==='list'){const items=(x.items||[]).map(s=>String(s).slice(0,1000)).filter(s=>s.trim());if(items.length)out.push({...newBlock('list'),items,ordered:!!x.ordered})}
+ }
+ return out;
+}
 const themed=(k,color)=>({...newBlock('section'),icon:k,color});
 const height=b=>TYPES[b.t]?.box?1+Math.max(0,...b.kids.flat().map(height)):0;
 const walk=(list,fn)=>{for(const b of list){fn(b);if(b.kids)for(const k of b.kids)walk(k,fn)}};
@@ -135,7 +149,8 @@ export function blockEditor(ctx,initial){
    palette.append(b);
  }
  const splitBtn=el('button','◧ Vista previa al costado','bx-mode bx-split-btn');splitBtn.type='button';splitBtn.setAttribute('aria-pressed','false');
- const modes=el('div',null,'bx-modes');modes.append(splitBtn,modeBtn);
+ const aiBtn=el('button','✨ Escribir con IA','bx-mode bx-ai-btn');aiBtn.type='button';aiBtn.setAttribute('aria-expanded','false');
+ const modes=el('div',null,'bx-modes');modes.append(aiBtn,splitBtn,modeBtn);
  // Secciones temáticas listas para usar (ícono y color ya elegidos, se pueden cambiar).
  const PRESETS=[['vocab','purple'],['tools','orange'],['files','blue'],['video','rose'],['task','teal'],['idea','amber']];
  palette.append(el('span','Temáticas','bx-group'));
@@ -152,7 +167,9 @@ export function blockEditor(ctx,initial){
  const liveHead=el('div',null,'bx-live-head');liveHead.append(el('strong','👁 Así lo ve el alumnado'),el('small','Se actualiza mientras editás'));
  const liveBody=el('div',null,'bx-live-body');live.append(liveHead,liveBody);
  const work=el('div',null,'bx-work');work.append(canvas,live);
- root.append(head,tip,work);
+ const aiPanel=el('section',null,'bx-ai');aiPanel.hidden=true;aiPanel.setAttribute('aria-label','Asistente de escritura con IA');
+ root.append(aiPanel,head,tip,work);
+ aiBtn.onclick=()=>{aiPanel.hidden=!aiPanel.hidden;aiBtn.setAttribute('aria-expanded',String(!aiPanel.hidden));if(!aiPanel.hidden){if(!aiPanel.childElementCount)buildAI();aiPanel.querySelector("textarea").focus();aiPanel.scrollIntoView({block:"nearest",behavior:"smooth"})}};
  new ResizeObserver(()=>root.style.setProperty('--bx-head',head.offsetHeight+'px')).observe(head);
  // Vista previa: firma las imágenes y archivos una sola vez y muestra videos y Drive livianos (sin recargar iframes).
  const cache={img:new Map(),file:new Map()};
@@ -213,6 +230,7 @@ export function blockEditor(ctx,initial){
    handle.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();step(b,e.key==='ArrowUp'?-1:1)}});
    const tools=el('div',null,'bx-tools');
    const tool=(txt,label,fn,cls)=>{const x=el('button',txt,'bx-tool'+(cls?' '+cls:''));x.type='button';x.title=label;x.setAttribute('aria-label',label);x.onclick=fn;return x};
+   if(['p','note','quote','list','h'].includes(b.t))tools.append(tool('✨','Mejorar con IA',e=>aiMenu(b,n,e.currentTarget),'bx-ai-tool'));
    tools.append(tool('↑','Subir',()=>step(b,-1)),tool('↓','Bajar',()=>step(b,1)),tool('⧉','Duplicar',()=>{const r=locate(b);const c=clone(b);if(depthOf(r.list)+height(c)>MAX_DEPTH)return;r.list.splice(r.index+1,0,c);paint();focusBlock(c)}),
      tool('✕','Eliminar bloque',()=>{const r=locate(b);if((b.kids&&count(b.kids.flat())>0)&&!confirm('¿Eliminar «'+(b.title||m.label)+'» con todo lo que tiene adentro?'))return;r.list.splice(r.index,1);paint()},'bx-del'));
    bar.append(handle,el('span',m.icon+' '+m.label,'bx-kind'),tools);
@@ -299,6 +317,7 @@ export function blockEditor(ctx,initial){
      case 'hr':body.append(el('hr'));break;
      case 'section':case 'toggle':
        body.append(themePicker(b,body));
+       {const fillBtn=el('button','✨ Completar esta sección con IA','bx-ai-fill');fillBtn.type='button';fillBtn.onclick=()=>aiSection(b,body,fillBtn);body.append(fillBtn)}
        body.append(input('text',b.title,b.t==='toggle'?'Lo que se ve antes de desplegar':'Título de la sección (opcional)',v=>b.title=v,{cls:'bx-in-title',maxLength:200}),drawList(b.kids[0],depth+1));break;
      case 'cols':{
        const sel=el('select',null,'bx-level');sel.setAttribute('aria-label','Cantidad de columnas');
@@ -309,6 +328,86 @@ export function blockEditor(ctx,initial){
      }
    }
  }
+ // ---------- Asistente de escritura (IA) ----------
+ const lessonMeta=()=>{const f=root.closest('form');return {lesson:f?.elements.title?.value||'',unit:f?.elements.module?.value||''}};
+ const aiContext=extra=>({...lessonMeta(),outline:blocksText(tree).slice(0,6000),...extra});
+ const run=async(button,busyText,payload)=>{
+   const label=button.textContent;button.disabled=true;button.textContent=busyText;button.classList.add('bx-busy');
+   try{return fromAI(await askAI(ctx.db,{course_id:ctx.course.id,...payload}))}
+   catch(e){message(e.message);return null}
+   finally{button.disabled=false;button.textContent=label;button.classList.remove('bx-busy')}
+ };
+ /** Muestra lo que propone la IA para revisar antes de usarlo. */
+ function suggestion(blocksOut,{accept,again,acceptLabel='Insertar'}){
+   const box=el('div',null,'bx-suggest');box.setAttribute('role','region');box.setAttribute('aria-label','Propuesta de la IA');
+   const head=el('div',null,'bx-suggest-head');head.append(el('strong','✨ Propuesta de la IA'),el('small','Revisala antes de usarla: la IA puede equivocarse.'));
+   const view=renderBlocks(blocksOut,{video:thumb,drive:driveCard});view.classList.add('bx-suggest-view');
+   const bar=el('div',null,'bx-suggest-bar');
+   const ok=el('button','✓ '+acceptLabel,'primary');ok.type='button';ok.onclick=()=>{box.remove();accept(blocksOut)};
+   const re=el('button','↻ Otra versión');re.type='button';re.onclick=()=>again(re);
+   const no=el('button','Descartar');no.type='button';no.onclick=()=>box.remove();
+   bar.append(ok,re,no);box.append(head,blocksOut.length?view:el('p','La IA no devolvió contenido. Probá con otro pedido.','muted'),bar);
+   requestAnimationFrame(()=>box.scrollIntoView({block:'nearest',behavior:'smooth'}));
+   return box;
+ }
+ const IDEAS=[['Introducción','Una introducción breve que explique para qué sirve este tema y qué vamos a ver en la lección.'],
+   ['Vocabulario','Un glosario con 6 términos clave del tema, cada uno con una definición simple.'],
+   ['Ejemplos','Tres ejemplos prácticos de la vida cotidiana o del trabajo que muestren el tema aplicado.'],
+   ['Errores comunes','Los errores más comunes al aplicar este tema y cómo evitarlos.'],
+   ['Resumen','Un resumen final con las ideas principales de la lección.'],
+   ['Para reflexionar','Tres preguntas para que el estudiante reflexione sobre lo aprendido.']];
+ function buildAI(){
+   const ask=el('textarea');ask.rows=3;ask.maxLength=2000;ask.placeholder='Ej.: una introducción que explique para qué sirve planificar, con un ejemplo de la vida cotidiana';ask.setAttribute('aria-label','¿Qué querés que escriba la IA?');
+   const ideas=el('div',null,'bx-ai-ideas');
+   for(const [label,text] of IDEAS){const c=el('button',label,'bx-ai-idea');c.type='button';c.onclick=()=>{ask.value=text;ask.focus()};ideas.append(c)}
+   const where=el('select');where.setAttribute('aria-label','Dónde insertarlo');
+   const len=el('select');len.setAttribute('aria-label','Extensión');for(const [v,t] of [['short','Breve'],['normal','Normal'],['long','Detallado']]){const o=el('option',t);o.value=v;len.append(o)}len.value='normal';
+   const fillWhere=()=>{where.replaceChildren();const o=el('option','Al final de la lección');o.value='';where.append(o);walk(tree,b=>{if(b.t==='section'||b.t==='toggle'){const x=el('option','Dentro de «'+(b.title||b.label||(b.icon&&ICONS[b.icon]?.label)||TYPES[b.t].label)+'»');x.value=b.id;where.append(x)}})};
+   where.addEventListener('focus',fillWhere);fillWhere();
+   const go=el('button','✨ Generar','primary bx-ai-go');go.type='button';
+   const results=el('div',null,'bx-ai-results');
+   const generate=async button=>{
+     if(!ask.value.trim()){message('Escribí qué querés que genere la IA (o elegí una idea).');ask.focus();return}
+     const target=where.value?(()=>{let t=null;walk(tree,b=>{if(b.id===where.value)t=b});return t})():null;
+     const out=await run(button,'✨ Escribiendo…',{action:target?'section':'write',instruction:ask.value.trim(),length:len.value,context:aiContext(target?{section:[target.label||(target.icon&&ICONS[target.icon]?.label),target.title].filter(Boolean).join(' · ')}:{})});
+     if(!out)return;
+     results.replaceChildren(suggestion(out,{acceptLabel:target?'Insertar en la sección':'Insertar al final',accept:list=>{(target?target.kids[0]:tree).push(...list);paint();focusBlock(list[0])},again:generate}));
+   };
+   go.onclick=()=>generate(go);
+   const row=el('div',null,'bx-ai-row');row.append(where,len,go);
+   const close=el('button','✕','bx-tool');close.type='button';close.setAttribute('aria-label','Cerrar asistente');close.onclick=()=>aiBtn.click();
+   const top=el('div',null,'bx-ai-top');top.append(el('strong','✨ Asistente de escritura'),close);
+   aiPanel.append(top,el('small','Contale qué necesitás. La IA usa el título y el contenido de la lección para mantener el tema, y vos revisás todo antes de insertarlo.','bx-hint'),ideas,ask,row,results);
+ }
+ const ACTIONS=[['improve','Mejorar redacción'],['simplify','Más simple'],['expand','Más detallado'],['shorten','Más corto'],['continue','Continuar'],['fix','Corregir ortografía']];
+ const blockText=b=>b.t==='list'?b.items.join('\n'):b.text;
+ function aiMenu(b,node,anchor){
+   const open=node.querySelector(':scope>.bx-ai-menu');if(open){open.remove();return}
+   if(!blockText(b).trim()){message('Escribí algo en el bloque primero; la IA trabaja sobre ese texto.');return}
+   const menu=el('div',null,'bx-ai-menu');menu.setAttribute('role','menu');
+   for(const [act,label] of ACTIONS){
+     const x=el('button',label);x.type='button';x.setAttribute('role','menuitem');
+     const go=async button=>{
+       const out=await run(button,'✨ …',{action:act,context:aiContext({text:blockText(b)})});
+       if(!out)return;menu.remove();
+       const add=act==='continue';
+       node.querySelector(':scope>.bx-suggest')?.remove();
+       node.append(suggestion(out,{acceptLabel:add?'Agregar debajo':'Reemplazar',again:go,accept:list=>{const r=locate(b);if(!r||!list.length)return;
+         if(add)r.list.splice(r.index+1,0,...list);
+         else{const first=list[0];if(first.t===b.t){const {id,...rest}=first;Object.assign(b,rest);r.list.splice(r.index+1,0,...list.slice(1))}else r.list.splice(r.index,1,...list)}
+         paint();focusBlock(add?list[0]:b)}}));
+     };
+     x.onclick=()=>go(x);menu.append(x);
+   }
+   node.querySelector(':scope>.bx-bar').after(menu);menu.querySelector('button').focus();
+ }
+ async function aiSection(b,body,button){
+   const out=await run(button,'✨ Escribiendo…',{action:'section',length:'normal',context:aiContext({section:[b.label||(b.icon&&ICONS[b.icon]?.label),b.title].filter(Boolean).join(' · ')||'Sección sin título'})});
+   if(!out)return;
+   body.querySelector(':scope>.bx-suggest')?.remove();
+   button.after(suggestion(out,{acceptLabel:'Insertar en la sección',again:x=>aiSection(b,body,x),accept:list=>{b.kids[0].push(...list);paint();focusBlock(list[0])}}));
+ }
+
  /** Ícono, color y nombre de la etiqueta de una sección o desplegable. */
  function themePicker(b,body){
    const d=el('details',null,'bx-theme');const sum=el('summary');

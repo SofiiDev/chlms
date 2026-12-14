@@ -121,3 +121,26 @@ La carpeta `preview/` sirve para probar el campus con datos de ejemplo en el nav
 
 - http://localhost:4180/preview/campus.html: el campus completo. La barra inferior cambia entre docente y alumno, y reinicia los datos.
 - http://localhost:4180/preview/: solo los ejercicios interactivos.
+
+## Asistente de escritura con IA (Claude)
+
+En el editor de lecciones, el docente tiene **✨ Escribir con IA**:
+
+- **Panel del asistente**: escribís un pedido (o elegís una idea: Introducción, Vocabulario, Ejemplos, Errores comunes, Resumen, Para reflexionar), elegís dónde va (al final o dentro de una sección) y la extensión. La IA usa el título, la unidad y el contenido actual de la lección para mantener el tema.
+- **✨ en cada bloque de texto**: mejorar redacción, más simple, más detallado, más corto, continuar, corregir ortografía.
+- **✨ Completar esta sección con IA**: en secciones y desplegables, escribe según la etiqueta (p. ej. «Vocabulario») y el título.
+- Todo llega como **propuesta**: Insertar / Reemplazar, Otra versión o Descartar. Nada se guarda hasta que guardás la actividad.
+
+Cómo funciona: el navegador llama a la función `ai-assist` de Supabase (`supabase/functions/ai-assist`), que verifica que seas el docente del curso, aplica un límite por hora y llama a Claude (`claude-opus-5-5`) con salida estructurada en bloques. **La clave de la API nunca llega al navegador.**
+
+Instalación (una vez):
+
+1. Ejecutá `supabase/migrations/017_ai_requests.sql` en el SQL Editor (registro de pedidos para el límite y el consumo).
+2. Cargá tu clave como secreto de la función (desde tu terminal, no la pegues en ningún chat ni archivo):
+   `supabase secrets set ANTHROPIC_API_KEY=...` (o en el panel: Edge Functions → Secrets).
+   Opcional: `AI_REQUESTS_PER_HOUR` (por defecto 40 por docente).
+3. Publicá la función: `supabase functions deploy ai-assist`.
+
+Consumo: `select action,count(*),sum(input_tokens),sum(output_tokens) from ai_requests group by 1;`
+
+En la vista previa (`preview/`) el asistente responde con textos de ejemplo, sin llamar a Claude.

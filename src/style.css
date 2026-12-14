@@ -772,3 +772,29 @@ input[type=radio],input[type=checkbox]{flex:none}
 .bx-colors{display:flex;flex-wrap:wrap;gap:8px}
 .bx-color{width:36px;height:36px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #c3d1c6}
 .bx-color[aria-checked=true]{box-shadow:0 0 0 2px #1d2e2b}
+
+/* ---------- Asistente de escritura con IA ---------- */
+.bx-ai-btn{border-color:#6a4bb0;color:#4d3391;font-weight:600}
+.bx-ai-btn[aria-expanded="true"]{background:#efe9fb}
+.bx-ai{border:1px solid #cdbff0;background:linear-gradient(180deg,#f6f2fe,#fff 70%);border-radius:12px;padding:12px;margin:10px;display:grid;gap:10px;min-width:0}
+.bx-ai-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bx-ai-top strong{color:#3f2a7a}
+.bx-ai textarea{width:100%;min-width:0;box-sizing:border-box;font:inherit;resize:vertical}
+.bx-ai-ideas{display:flex;flex-wrap:wrap;gap:6px}
+.bx-ai-idea{min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid #cdbff0;background:#fff;color:#4d3391;font-size:.9rem}
+.bx-ai-idea:hover{background:#efe9fb}
+.bx-ai-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bx-ai-row select{min-height:44px;max-width:100%;flex:1 1 180px;min-width:0}
+.bx-ai-go{min-height:44px}
+.bx-busy{opacity:.75;cursor:progress}
+.bx-tool.bx-ai-tool{color:#6a4bb0}
+.bx-ai-fill{justify-self:start;min-height:40px;border:1px dashed #a993e0;background:#faf8ff;color:#4d3391;border-radius:8px;padding:6px 12px;margin-top:6px}
+.bx-ai-menu{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid #e4dcf7;background:#faf8ff}
+.bx-ai-menu button{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid #cdbff0;background:#fff;color:#4d3391;font-size:.88rem}
+.bx-suggest{border:2px solid #a993e0;border-radius:10px;background:#fff;padding:10px;margin:8px;display:grid;gap:8px;min-width:0}
+.bx-suggest-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.bx-suggest-head strong{color:#3f2a7a}
+.bx-suggest-head small{color:#5b5670}
+.bx-suggest-view{background:#fbfaff;border-radius:8px;padding:6px 10px;max-height:420px;overflow:auto}
+.bx-suggest-bar{display:flex;flex-wrap:wrap;gap:8px}
+.bx-suggest-bar button{min-height:44px}
