@@ -100,6 +100,7 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
      {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}
    ],
    teachers:[{user_id:T}],
+   course_visits:[{course_id:C,student_id:S,last_seen:ago(0)},{course_id:C,student_id:'u-ana',last_seen:ago(1)},{course_id:C,student_id:'u-bruno',last_seen:ago(12)},{course_id:C,student_id:'u-carla',last_seen:ago(2)}],
    enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,exam_items,
    exam_attempts:[{activity_id:'a-midterm',student_id:'u-bruno',attempt_no:1,score:33,started_at:ago(1),deadline:new Date(Date.now()-day+300000).toISOString(),submitted_at:new Date(Date.now()-day+240000).toISOString(),incidents:4,log:[{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'copiar'},{at:ago(1),kind:'foco'}]}],
    notifications:[

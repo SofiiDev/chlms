@@ -59,6 +59,8 @@ async function teacherBook(ctx){
    all(()=>db.from('submissions').select('*,activities!inner(title,course_id,due_at)').eq('activities.course_id',course.id).order('submitted_at',{ascending:false})),
    all(()=>db.from('exam_attempts').select('*,activities!inner(title,course_id,max_incidents)').eq('activities.course_id',course.id).order('started_at',{ascending:false}))
  ]);
+ // Último ingreso (migración 012). Sin la tabla, las alertas se arman igual sin la inactividad.
+ const visits=await read(db.from('course_visits').select('student_id,last_seen').eq('course_id',course.id)).catch(()=>null);
  const names=new Map(roster.map(r=>[r.student_id,r.email]));
  for(const s of submissions)if(!names.has(s.student_id))names.set(s.student_id,s.student_name);
  const students=[...names.keys()];
@@ -76,6 +78,7 @@ async function teacherBook(ctx){
    const k=el('div',null,'kpi');k.append(el('small',label),el('strong',String(value)),el('span',hint));kpis.append(k);
  }
  wrap.append(kpis);
+ const alerts=attention(ctx,rows,roster,visits);if(alerts)wrap.append(alerts);
 
  // Libreta
  const units=unitOrder(course,items),graded=items.filter(a=>gradable(a.kind));
@@ -212,4 +215,46 @@ function integrity(ctx,attempts,names){
  const wrap=el('div',null,'book-scroll');wrap.append(t);
  const note=el('p','Los incidentes se registran cuando el estudiante cambia de pestaña, de ventana o de aplicación (con el tiempo que estuvo afuera), achica o divide la ventana, sale de pantalla completa o intenta copiar, imprimir o usar atajos. Sirven como indicio, no como prueba: revisalos junto con el resto de su desempeño.','muted legend-note');
  const box2=el('div');box2.append(wrap,note);return box2;
+}
+
+// ---------- Alumnos que necesitan atención ----------
+const DAY=86400000;
+function attention(ctx,rows,roster,visits){
+ const {course,items}=ctx,now=Date.now();
+ const test=new Set(roster.filter(r=>r.is_test).map(r=>r.student_id));
+ const enrolled=new Map(roster.map(r=>[r.student_id,r.enrolled_at]));
+ const seen=visits?new Map(visits.map(v=>[v.student_id,Date.parse(v.last_seen)])):null;
+ const overdueItems=items.filter(a=>a.due_at&&Date.parse(a.due_at)<now&&(!a.available_at||Date.parse(a.available_at)<=now));
+ const list=[];
+ for(const r of rows){
+   if(test.has(r.id))continue;
+   const reasons=[];
+   if(seen){
+     const last=seen.get(r.id),since=enrolled.get(r.id)?Date.parse(enrolled.get(r.id)):null;
+     if(last==null){if(since==null||now-since>3*DAY)reasons.push({kind:'warn',text:'Nunca entró al curso'})}
+     else if(now-last>7*DAY)reasons.push({kind:'warn',text:'No entra hace '+Math.floor((now-last)/DAY)+' días'});
+   }
+   const late=overdueItems.filter(a=>!r.rec.done.has(a.id));
+   if(late.length)reasons.push({kind:'warn',text:late.length===1?'Venció «'+late[0].title+'» sin entregar':late.length+' entregas vencidas sin hacer'});
+   const failing=r.st.units.filter(u=>u.state==='failed');
+   if(failing.length)reasons.push({kind:'bad',text:'Desaprobando '+failing.map(u=>u.name.split(' · ')[0]).join(', ')});
+   else if(r.st.overall!=null&&r.st.overall<r.st.pass)reasons.push({kind:'bad',text:'Promedio '+r.st.overall+' (mínimo '+r.st.pass+')'});
+   if(reasons.length)list.push({r,reasons,score:reasons.reduce((t,x)=>t+(x.kind==='bad'?2:1),0)});
+ }
+ const panel=card();panel.classList.add('attention');
+ const head=el('div',null,'attention-head');
+ head.append(el('h3',list.length?'⚠ Necesitan atención ('+list.length+')':'✓ Nadie está atrasado'),
+   el('small',(seen?'Inactividad: más de 7 días sin entrar. ':'')+'Entregas vencidas y unidades por debajo de '+(course.passing_score??60)+'.','muted'));
+ panel.append(head);
+ if(!seen)panel.append(el('small','Para ver quién dejó de entrar, corré la migración 012_course_visits.sql en Supabase.','muted'));
+ if(!list.length)return panel;
+ const ul=el('ul',null,'attention-list');
+ for(const {r,reasons} of list.sort((a,b)=>b.score-a.score)){
+   const li=el('li');
+   const chips=el('div',null,'attention-reasons');for(const x of reasons)chips.append(el('span',x.text,'reason-chip '+x.kind));
+   li.append(el('strong',r.name),chips,btn('✉ Escribirle',()=>ctx.chat(r.id),'link-button'));
+   ul.append(li);
+ }
+ panel.append(ul);
+ return panel;
 }

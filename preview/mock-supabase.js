@@ -56,6 +56,7 @@ function visible(table,row){
    case 'messages':return row.student_id===uid()||teaches(row.course_id);
    case 'notifications':return row.user_id===uid();
    case 'email_prefs':return row.user_id===uid();
+   case 'course_visits':return row.student_id===uid()||teaches(row.course_id);
    case 'certificates':return row.student_id===uid()||teaches(row.course_id);
    case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
    default:return true;
@@ -232,6 +233,7 @@ const rpc={
    const row={code:crypto.randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),course_id:cid,student_id:me,student_name:(display_name||'').trim()||'Estudiante',course_title:course.title,grade:avgs.length?Math.round(avgs.reduce((t,x)=>t+x,0)/avgs.length):100,issued_at:now()};
    data.certificates.push(row);save();return ok(row);
  },
+ touch_course({cid}){data.course_visits??=[];if(!data.enrolments.some(e=>e.course_id===cid&&e.student_id===uid()))return ok(null);const v=data.course_visits.find(x=>x.course_id===cid&&x.student_id===uid());if(v)v.last_seen=now();else data.course_visits.push({course_id:cid,student_id:uid(),last_seen:now()});save();return ok(null)},
  verify_certificate({cert}){return ok((data.certificates||[]).filter(c=>c.code===String(cert).trim().toUpperCase()).map(({code,student_name,course_title,grade,issued_at})=>({code,student_name,course_title,grade,issued_at})))},
  reset_test_student({cid}){
    if(!teaches(cid))return fail('Permiso inválido');

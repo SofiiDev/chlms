@@ -721,6 +721,7 @@ async function classroom(id){
  const mode=testCourse?'test':teacher?'teacher':preview?'preview':'student';setMode(mode);
  const items=await read(db.from('activities').select('*').eq('course_id',c.id).order('position').order('created_at').order('id'));
  const {record,answers}=await studentRecord(c,teacher,preview);
+ if(!teacher&&!preview)db.rpc('touch_course',{cid:c.id}).then(()=>{},()=>{});
  const ctx={db,user,course:c,teacher,preview,items,record,answers,chatWith,
    open:async aid=>{tab='Contenido';activeActivity=aid;lastResult=null;examScreen=null;await render()},
    chat:async sid=>{tab='Mensajes';chatWith=sid;await render()},
