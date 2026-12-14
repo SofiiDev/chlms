@@ -522,3 +522,31 @@ body[data-mode=test] .course-hero.with-cover{background:linear-gradient(110deg,#
  .grade-list .kind{grid-column:1/-1}
  .file-link{min-height:44px;align-items:center}
 }
+
+/* Celular: las tablas de la libreta e integridad se vuelven tarjetas, sin scroll lateral. */
+@media(max-width:600px){
+ .book-scroll{overflow:visible;max-height:none;border:none;background:none;border-radius:0}
+ .gradebook,.gradebook tbody,.gradebook tr,.gradebook th,.gradebook td{display:block;width:100%}
+ .gradebook thead{display:none}
+ .gradebook tbody tr{border:1px solid #dbe4d8;border-radius:12px;background:#fff;margin-bottom:10px;padding:4px 14px}
+ .gradebook tbody th{position:static;padding:10px 0;font-size:1rem;border-bottom:1px solid #e3eadf}
+ .gradebook td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;white-space:normal;padding:8px 0}
+ .gradebook td[data-label]:before{content:attr(data-label);font-weight:600;color:#40564d;text-align:left;flex:1;min-width:0;overflow-wrap:anywhere}
+ .gradebook tr td:last-child{border-bottom:none}
+ .integrity td{flex-wrap:wrap}.integrity .incident-log{flex-basis:100%;text-align:left}
+ .gradebook tbody tr:hover td,.gradebook tbody tr:hover th{background:none}
+}
+/* Examen en su propia pantalla. */
+.exam-screen-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #dde5da}
+.exam-screen-course{font-weight:650;color:#40564d;min-width:0;overflow-wrap:anywhere}
+.reader.exam-screen{max-width:860px;margin:0 auto}
+body.exam-mode .exam-screen-bar{display:none}
+.exam-entry{display:grid;gap:6px;justify-items:start;border-left:5px solid #4a6fa8;background:#f6f8fc}
+.exam-entry h3{margin:0}.exam-entry p{margin:0}
+.exam-entry-icon{font-size:1.6rem;line-height:1;color:#3a5c8f}
+.exam-entry-grade{font-weight:700;color:#7a5a10}.exam-entry-grade.pass{color:#24572f}
+.exam-entry .primary{margin-top:8px}
+@media(max-width:600px){.exam-entry .primary{width:100%}.reader.exam-screen{padding:18px 14px}}
+html,body{overflow-x:clip}
+@media(max-width:400px){header{gap:8px;padding-inline:12px}#brand{min-width:0;font-size:1.05rem;gap:8px}#brand i{width:34px;height:34px;line-height:34px;flex:none}#logout{padding:6px 10px;font-size:.8rem;flex:none}#bell{flex:none;padding:6px 10px}#brand{font-size:0}.mode-pill{min-width:0;overflow:hidden;text-overflow:ellipsis}}
+input[type=radio],input[type=checkbox]{flex:none}

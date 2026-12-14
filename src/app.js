@@ -18,11 +18,11 @@ let db=mainDb,testDb=null,teacherUser=null,testCourse=null,teacherName=null,skip
 const app=document.querySelector('#app');
 const logout=document.querySelector('#logout');
 let user,courseId,tab='Contenido',version=0;
-let previewSession=null,activeActivity=null,lastResult=null,reviewing=null,chatWith=null;
+let previewSession=null,activeActivity=null,lastResult=null,reviewing=null,chatWith=null,examScreen=null;
 
 function changeCourse(id,asStudent=false){
  previewSession=asStudent?{completed:new Set(),scores:new Map(),answers:new Map(),posts:[],events:[]}:null;
- activeActivity=null;lastResult=null;reviewing=null;chatWith=null;courseId=id;tab='Contenido';
+ activeActivity=null;lastResult=null;reviewing=null;chatWith=null;examScreen=null;courseId=id;tab='Contenido';
  window.scrollTo(0,0);
  return render();
 }
@@ -199,7 +199,7 @@ async function startTestStudent(c){
  closeChat(db);
  teacherUser=owner;db=t;user={...session.user,email:testName};testCourse=c.id;
  teacherName=localStorage.getItem('campus-name');localStorage.setItem('campus-name',testName);
- previewSession=null;activeActivity=null;lastResult=null;reviewing=null;chatWith=null;courseId=c.id;tab='Contenido';
+ previewSession=null;activeActivity=null;lastResult=null;reviewing=null;chatWith=null;examScreen=null;courseId=c.id;tab='Contenido';
  window.scrollTo(0,0);return render();
 }
 function leaveTest(){
@@ -545,7 +545,8 @@ async function content(ctx){
  if(!a){if(teacher)wrap.append(creator(builderCtx));wrap.append(card(el('h3','Esta aula todavía no tiene actividades.'),el('p',teacher?'Empezá agregando una lección, una tarea o un ejercicio.':'Tu docente todavía no publicó contenido.','muted')));return wrap}
  activeActivity=a.id;builderCtx.unit=a.module;
  const pos=ordered.indexOf(a);
- async function open(id){activeActivity=id;lastResult=null;await render();document.querySelector('.reader h2')?.focus()}
+ async function open(id){activeActivity=id;lastResult=null;examScreen=null;await render();document.querySelector('.reader h2')?.focus()}
+ const focus=examScreen===a.id&&a.kind==='exam'&&!isLocked(a.id);ctx.focus=focus;
 
  // Índice
  const index=el('aside',null,'outline');
@@ -652,7 +653,19 @@ async function content(ctx){
    if(a.kind==='cards')viewer.append(cardDeck(a,{images,done:record.done.has(a.id),complete:teacher?null:async()=>{await markDone(ctx,a);record.done.add(a.id)}}));
    if(a.kind==='exercise')viewer.append(a.exercise_mode?drillBoard(ctx,a,images,review):quiz(ctx,a,images,review));
    if(a.kind==='practice')viewer.append(attempt(ctx,a,saved,images,review));
-   if(a.kind==='exam')viewer.append(await examView(ctx,a,saved,review));
+   if(a.kind==='exam'&&focus)viewer.append(await examView(ctx,a,saved,review));
+   else if(a.kind==='exam'){
+     // En el aula solo se muestra el acceso: el examen se rinde en su propia pantalla.
+     const info=card(el('span','▦','exam-entry-icon'),el('h3',teacher?'El examen se abre en su propia pantalla':'Este examen se rinde en una pantalla aparte'));
+     const facts=[];
+     if(a.time_limit)facts.push('⏱ '+a.time_limit+' min');
+     if(a.retakes)facts.push('↻ '+a.retakes+(a.retakes===1?' recuperatorio':' recuperatorios'));
+     if(a.due_at)facts.push('Cierra el '+dateTime(a.due_at));
+     info.append(el('p',facts.join(' · '),'muted'));
+     if(saved?.grade!=null)info.append(el('p','Tu nota: '+saved.grade+' / 100',saved.grade>=(c.passing_score??60)?'exam-entry-grade pass':'exam-entry-grade'));
+     info.append(btn(teacher?'Abrir examen (vista docente) →':saved?'Ver examen y resultados →':'Abrir examen →',()=>{examScreen=a.id;lastResult=null;window.scrollTo(0,0);return render()},'primary'));
+     info.classList.add('exam-entry');viewer.append(info);
+   }
    if(a.kind==='assignment'&&!teacher)viewer.append(submission(ctx,a,saved,files));
    if(a.kind==='assignment'&&teacher)viewer.append(el('p','El alumnado puede adjuntar un archivo (PDF, Word…) y escribir un comentario. Corregí desde Calificaciones.','muted'));
    if(!teacher&&['lesson','video','resource'].includes(a.kind)){
@@ -665,8 +678,9 @@ async function content(ctx){
        viewer.append(gateNote,done);gate.button=done;gate.refresh();
      }
    }
-   if(teacher)viewer.append(fold('✎ Editar actividad',editor(builderCtx,a)));
+   if(teacher&&!focus)viewer.append(fold('✎ Editar actividad',editor(builderCtx,a)));
  }
+ if(focus){viewer.classList.add('exam-screen');return viewer}
  const nav=el('nav',null,'lesson-nav');nav.setAttribute('aria-label','Navegación de actividades');
  if(pos>0)nav.append(btn('← Anterior',()=>open(ordered[pos-1].id)));
  if(pos<ordered.length-1){
@@ -694,9 +708,19 @@ async function classroom(id){
  const items=await read(db.from('activities').select('*').eq('course_id',c.id).order('position').order('created_at').order('id'));
  const {record,answers}=await studentRecord(c,teacher,preview);
  const ctx={db,user,course:c,teacher,preview,items,record,answers,chatWith,
-   open:async aid=>{tab='Contenido';activeActivity=aid;lastResult=null;await render()},
+   open:async aid=>{tab='Contenido';activeActivity=aid;lastResult=null;examScreen=null;await render()},
    chat:async sid=>{tab='Mensajes';chatWith=sid;await render()},
    refresh:()=>render()};
+ if(examScreen&&tab==='Contenido'){
+   const panel=await content(ctx);
+   if(ctx.focus){
+     const s=box();if(testCourse)s.append(modeRibbon());
+     const bar=el('nav',null,'exam-screen-bar');bar.setAttribute('aria-label','Examen');
+     bar.append(btn('← Volver al curso',()=>{examScreen=null;window.scrollTo(0,0);return render()}),el('span',c.title,'exam-screen-course'));
+     s.append(bar,panel);return s;
+   }
+   examScreen=null;
+ }
  const eyebrow={teacher:'👩‍🏫 Aula docente · estás editando el curso',test:'🧪 Vista de alumno de prueba',preview:'👁 Vista rápida de alumno · no guarda',student:'Mi aula'}[mode];
  const hero=box(el('small',eyebrow),el('h1',c.title),el('p',c.summary));hero.className='course-hero';
  if(c.cover_path){hero.classList.add('with-cover');hero.style.setProperty('--cover','url("'+showcase(c.cover_path)+'")')}
@@ -744,7 +768,7 @@ async function render(){
 }
 function openNotice(n){
  leaveTest();previewSession=null;courseId=n.course_id;lastResult=null;
- if(n.kind==='graded'){tab='Contenido';activeActivity=n.activity_id}else tab='Calificaciones';
+ examScreen=null;if(n.kind==='graded'){tab='Contenido';activeActivity=n.activity_id}else tab='Calificaciones';
  window.scrollTo(0,0);return render();
 }
 mainDb.auth.onAuthStateChange((event,session)=>{

@@ -103,14 +103,14 @@ async function teacherBook(ctx){
      who.append(name);tr.append(who);
      for(const u of r.st.units){
        if(detail)for(const a of graded.filter(x=>x.module===u.name)){
-         const td=el('td');
+         const td=el('td');td.dataset.label=a.title;
          td.append(r.rec.done.has(a.id)?scoreCell(r.rec.scores.get(a.id),pass,r.rec.scores.get(a.id)==null?'✎':null):el('span','·','score none'));
          tr.append(td);
        }
-       const td=el('td',null,'unit-cell');td.append(scoreCell(u.average,pass));td.title=statusText[u.status];tr.append(td);
+       const td=el('td',null,'unit-cell');td.dataset.label=u.name+(detail?' · promedio':'');td.append(scoreCell(u.average,pass));td.title=statusText[u.status];tr.append(td);
      }
-     const fin=el('td');fin.append(scoreCell(r.st.overall,pass));
-     const state=el('td');const done=r.st.units.every(u=>u.status==='approved');
+     const fin=el('td');fin.dataset.label='Nota final';fin.append(scoreCell(r.st.overall,pass));
+     const state=el('td');state.dataset.label='Estado';const done=r.st.units.every(u=>u.status==='approved');
      state.append(el('span',done?'Aprobado':r.st.units.some(u=>u.status==='failed')?'A recuperar':'En curso','status-chip '+(done?'approved':r.st.units.some(u=>u.status==='failed')?'failed':'progress')));
      tr.append(fin,state);tbody.append(tr);
    }
@@ -203,7 +203,9 @@ function integrity(ctx,attempts,names){
    const tdReset=el('td');tdReset.append(reset);
    const nth=x.attempt_no>1?'Recuperatorio '+(x.attempt_no-1):'Examen';
    tr.append(who,el('td',x.activities.title),el('td',nth+(x.score!=null?' · '+x.score+'/100':'')),el('td',dateTime(x.started_at)),el('td',mins),Object.assign(el('td'),{}),inc,tdReset);
-   tr.children[5].append(state);body.append(tr);
+   tr.children[5].append(state);
+   ['Examen','Intento','Comenzó','Duración','Estado','Incidentes',''].forEach((l,i)=>{if(l)tr.children[i+1].dataset.label=l});
+   body.append(tr);
  }
  t.append(thead,body);
  const wrap=el('div',null,'book-scroll');wrap.append(t);

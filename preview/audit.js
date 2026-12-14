@@ -74,3 +74,17 @@ export function audit(label='',{target=24}={}){
  const count=Object.fromEntries(Object.entries(out).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length]));
  return {...out,count};
 }
+
+// Todo lo que se sale del ancho de la pantalla o tiene scroll lateral propio.
+export function sideways(label=''){
+ const out=[];const W=document.documentElement.clientWidth;
+ for(const e of document.querySelectorAll('body *')){
+   if(!visible(e)||e.closest('.exam-watermark,svg,iframe'))continue;
+   const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+   if(s.position==='fixed'&&e.closest('.preview-bar'))continue;
+   let clipped=false;for(let n=e.parentElement;n&&n!==document.body;n=n.parentElement){const o=getComputedStyle(n).overflowX;if(o==='hidden'||o==='clip'){const pr=n.getBoundingClientRect();if(pr.right<=W+1){clipped=true;break}}}
+   if(r.right>W+1&&!clipped)out.push({el:name(e),right:Math.round(r.right),why:'se sale'});
+   if(['auto','scroll'].includes(s.overflowX)&&e.scrollWidth>e.clientWidth+1)out.push({el:name(e),why:'scroll lateral '+e.scrollWidth+'>'+e.clientWidth});
+ }
+ const seen=new Set();return {label,items:out.filter(o=>{const k=o.el+o.why;if(seen.has(k))return false;seen.add(k);return true}).slice(0,15)};
+}
