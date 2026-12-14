@@ -136,14 +136,16 @@ const rpc={
  publish_drill(args){const r=rpc.publish_test({...args,mode:'exercise'});data.activities.find(a=>a.id===r.data).exercise_mode=args.style;return r},
  check_drill({aid,step_no,choice}){return ok(data.answer_keys[aid]?.[step_no]?.correct===choice)},
  evaluate_test({aid,responses,display_name}){
-   const a=data.activities.find(x=>x.id===aid),keys=data.answer_keys[aid];
-   const prompts=a.kind==='exam'?data.exam_items[aid]:a.questions;
+   const a=data.activities.find(x=>x.id===aid);
+   let prompts=a.kind==='exam'?data.exam_items[aid]:a.questions,keys=data.answer_keys[aid];
    let att=null;
    if(a.kind==='exam'&&!teaches(a.course_id)){
      att=data.exam_attempts.filter(x=>x.activity_id===aid&&x.student_id===uid()&&!x.submitted_at).sort((x,y)=>y.attempt_no-x.attempt_no)[0];
      if(!att)return fail('Este examen ya fue entregado o no comenzó');
      if(att.deadline&&Date.now()>Date.parse(att.deadline)+90000)return fail('El tiempo del examen terminó');
+     if(att.picks){prompts=att.picks.map(i=>prompts[i]);keys=att.picks.map(i=>keys[i])}
    }
+   if(responses.length!==keys.length)return fail('Respondé todas las preguntas');
    const feedback=keys.map((k,i)=>({ok:responses[i]===k.correct,text:k.explanation}));
    const score=Math.round(100*feedback.filter(f=>f.ok).length/keys.length);
    if(!teaches(a.course_id)){
@@ -151,7 +153,7 @@ const rpc={
        att.submitted_at=now();att.score=score;
        const n=att.attempt_no,hits=feedback.filter(f=>f.ok).length;
        const note=(n>1?'Recuperatorio '+(n-1)+': ':'')+hits+' de '+keys.length+' respuestas correctas.'+(att.incidents?' Incidentes registrados: '+att.incidents+'.':'')+(n>1?' Se conserva la mejor nota.':'');
-       const answer=responses.map((r,i)=>(i+1)+'. '+(r<0?'(sin responder)':prompts[i].options[r])).join(String.fromCharCode(10));
+       const answer=responses.map((r,i)=>(i+1)+'. '+prompts[i].prompt.slice(0,120)+' → '+(r<0?'(sin responder)':prompts[i].options[r])).join(String.fromCharCode(10));
        const old=data.submissions.find(s=>s.activity_id===aid&&s.student_id===uid());
        if(old){Object.assign(old,{answer,feedback:note,submitted_at:now(),grade:Math.max(old.grade??0,score)})}
        else{const sub={...defaults.submissions(),activity_id:aid,student_name:display_name,answer,grade:score,feedback:note};data.submissions.push(sub);onSubmission(sub,null)}
@@ -166,13 +168,13 @@ const rpc={
  start_exam({aid}){
    const a=data.activities.find(x=>x.id===aid&&x.kind==='exam');
    if(!a||!inCourse(a.course_id))return fail('Examen no disponible');
-   const items=data.exam_items[aid];
+   const bank=data.exam_items[aid],items=bank,serve=p=>p?p.map(i=>bank[i]):bank;
    const limit=()=>{const l=a.time_limit?Math.min(Date.now()+a.time_limit*60000,a.due_at?Date.parse(a.due_at):Infinity):a.due_at?Date.parse(a.due_at):null;return l?new Date(l).toISOString():null};
    if(teaches(a.course_id))return ok({items,started_at:now(),server_now:now(),incidents:0,preview:true,attempt_no:1,deadline:limit()});
    if(a.available_at&&Date.parse(a.available_at)>Date.now())return fail('El examen todavía no está disponible');
    const mine=data.exam_attempts.filter(x=>x.activity_id===aid&&x.student_id===uid()).sort((x,y)=>(x.attempt_no||1)-(y.attempt_no||1));
    let att=mine[mine.length-1],next=1;
-   if(att&&!att.submitted_at)return ok({items,started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:att.incidents,attempt_no:att.attempt_no||1});
+   if(att&&!att.submitted_at)return ok({items:serve(att.picks),started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:att.incidents,attempt_no:att.attempt_no||1});
    if(att){
      const c=data.courses.find(x=>x.id===a.course_id);
      if((att.attempt_no||1)>=1+(a.retakes||0))return fail('Ya usaste todos los intentos de este examen');
@@ -180,9 +182,10 @@ const rpc={
      next=(att.attempt_no||1)+1;
    }
    if(a.due_at&&Date.parse(a.due_at)<=Date.now())return fail('El examen ya cerró');
-   att={activity_id:aid,student_id:uid(),attempt_no:next,started_at:now(),deadline:limit(),submitted_at:null,incidents:0,log:[],score:null};
+   const picks=a.draw_count&&a.draw_count<bank.length?[...bank.keys()].sort(()=>Math.random()-.5).slice(0,a.draw_count):null;
+   att={activity_id:aid,student_id:uid(),attempt_no:next,started_at:now(),deadline:limit(),submitted_at:null,incidents:0,log:[],score:null,picks};
    data.exam_attempts.push(att);save();
-   return ok({items,started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:0,attempt_no:next});
+   return ok({items:serve(picks),started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:0,attempt_no:next});
  },
  log_exam_event({aid,what}){
    const att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid()&&!x.submitted_at);

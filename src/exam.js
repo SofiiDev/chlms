@@ -15,7 +15,7 @@ const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=M
 function rules(a){
  const list=el('ul',null,'exam-rules');
  const items=[
-   a.question_count?a.question_count+' preguntas de opción múltiple.':null,
+   a.draw_count?a.draw_count+' preguntas de opción múltiple, elegidas al azar de un banco: cada estudiante (y cada recuperatorio) recibe otra selección.':a.question_count?a.question_count+' preguntas de opción múltiple.':null,
    a.time_limit?'Tenés '+a.time_limit+' minutos desde que comenzás. El reloj sigue corriendo aunque cierres la página.':'Sin límite de tiempo por intento.',
    a.due_at?'Cierra el '+dateTime(a.due_at)+' ('+relative(a.due_at)+'). Si empezás cerca del cierre, tenés hasta esa hora.':null,
    a.retakes?'Tenés '+a.retakes+(a.retakes===1?' recuperatorio':' recuperatorios')+(a.retake_only_failed!==false?' si no aprobás':'')+', con las preguntas y respuestas en otro orden. Se conserva la mejor nota.':'Un solo intento.',

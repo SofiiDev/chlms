@@ -665,6 +665,7 @@ async function content(ctx){
      const facts=[];
      if(a.time_limit)facts.push('⏱ '+a.time_limit+' min');
      if(a.retakes)facts.push('↻ '+a.retakes+(a.retakes===1?' recuperatorio':' recuperatorios'));
+     if(a.draw_count)facts.push('🎲 '+a.draw_count+' preguntas al azar');
      if(a.due_at)facts.push('Cierra el '+dateTime(a.due_at));
      info.append(el('p',facts.join(' · '),'muted'));
      if(saved?.grade!=null)info.append(el('p','Tu nota: '+saved.grade+' / 100',saved.grade>=(c.passing_score??60)?'exam-entry-grade pass':'exam-entry-grade'));
