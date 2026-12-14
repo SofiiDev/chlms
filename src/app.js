@@ -32,25 +32,47 @@ const hasIntro=c=>!!(c.intro_video||c.intro_file||c.intro_body);
 const canEditIntro=c=>c.owner_id===(teacherUser||user)?.id;
 function presentation(c,action){
  const wrap=el('article',null,'course-intro');
- if(c.cover_path){const img=el('img',null,'intro-cover');img.src=showcase(c.cover_path);img.alt='Portada de '+c.title;wrap.append(img)}
- wrap.append(el('small','Presentación del curso','eyebrow'),el('h2',c.title));
- if(c.summary)wrap.append(el('p',c.summary,'intro-summary'));
- if(c.intro_video){
-   const frame=el('iframe',null,'intro-video');frame.src='https://www.youtube-nocookie.com/embed/'+c.intro_video+'?rel=0';
-   frame.title='Video de presentación de '+c.title;frame.allow='encrypted-media; picture-in-picture; fullscreen';frame.loading='lazy';
-   wrap.append(frame);
- }
- if(c.intro_body)wrap.append(el('p',c.intro_body,'intro-body'));
+ // Encabezado con la portada de fondo.
+ const head=el('div',null,'intro-head'+(c.cover_path?' with-cover':''));
+ if(c.cover_path)head.style.setProperty('--cover','url("'+showcase(c.cover_path)+'")');
+ head.append(el('small','Presentación del curso','intro-eyebrow'),el('h2',c.title));
+ if(c.summary)head.append(el('p',c.summary,'intro-summary'));
+ // Medios: video y archivo, uno por vez en un escenario que ocupa todo el alto.
+ const media=[];
+ if(c.intro_video)media.push({label:'▶ Video',make:()=>{
+   const f=el('iframe',null,'intro-frame video');f.src='https://www.youtube-nocookie.com/embed/'+c.intro_video+'?rel=0';
+   f.title='Video de presentación de '+c.title;f.allow='encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;return f}});
+ let fileUrl=null;
  if(c.intro_file){
-   const url=showcase(c.intro_file),name=c.intro_file_name||'Presentación',ext=(name.split('.').pop()||'').toLowerCase();
-   if(ext==='pdf'){const f=el('iframe',null,'intro-doc');f.src=url+'#view=FitH';f.title=name;wrap.append(f)}
-   else if(['ppt','pptx'].includes(ext)){const f=el('iframe',null,'intro-doc');f.src='https://view.officeapps.live.com/op/embed.aspx?src='+encodeURIComponent(url);f.title=name;wrap.append(f)}
-   const link=el('a','📎 Descargar «'+name+'»','attachment');link.href=url;link.target='_blank';link.rel='noopener';wrap.append(link);
+   fileUrl=showcase(c.intro_file);
+   const name=c.intro_file_name||'Presentación',ext=(name.split('.').pop()||'').toLowerCase();
+   const src=ext==='pdf'?fileUrl+'#view=FitH&toolbar=1':['ppt','pptx'].includes(ext)?'https://view.officeapps.live.com/op/embed.aspx?src='+encodeURIComponent(fileUrl):null;
+   if(src)media.push({label:ext==='pdf'?'📄 Presentación (PDF)':'📊 Diapositivas',make:()=>{const f=el('iframe',null,'intro-frame doc');f.src=src;f.title=name;return f}});
  }
- if(!hasIntro(c)){
-   wrap.append(el('p',canEditIntro(c)?'Todavía no agregaste video, texto ni archivo de presentación. Hacelo en el aula → «⚙ Configurar curso» → «Portada y presentación».':'Este curso todavía no tiene una presentación más detallada.','muted intro-empty'));
+ const info=el('div',null,'intro-info');
+ if(c.intro_body)info.append(el('h3','Sobre el curso'),el('p',c.intro_body,'intro-body'));
+ if(!hasIntro(c))info.append(el('p',canEditIntro(c)?'Todavía no agregaste video, texto ni archivo de presentación. Hacelo en el aula → «⚙ Configurar curso» → «Portada y presentación».':'Este curso todavía no tiene una presentación más detallada.','muted intro-empty'));
+ if(fileUrl){
+   const name=c.intro_file_name||'Presentación';
+   const dl=el('a',null,'intro-file');dl.href=fileUrl;dl.target='_blank';dl.rel='noopener';
+   dl.append(el('span','📎'),el('span',name),el('small','Abrir en otra pestaña ↗'));
+   info.append(dl);
  }
- if(action)wrap.append(action);
+ if(action){const cta=el('div',null,'intro-cta');cta.append(action);info.append(cta)}
+ const body=el('div',null,'intro-grid'+(media.length?'':' no-media'));
+ if(media.length){
+   const stage=el('section',null,'intro-stage'),screen=el('div',null,'intro-screen');
+   const show=k=>{screen.replaceChildren(media[k].make());tabs?.querySelectorAll('button').forEach((b,n)=>b.setAttribute('aria-selected',String(n===k)))};
+   let tabs=null;
+   if(media.length>1){
+     tabs=el('div',null,'intro-tabs');tabs.setAttribute('role','tablist');
+     media.forEach((m,n)=>{const b=el('button',m.label);b.type='button';b.setAttribute('role','tab');b.onclick=()=>show(n);tabs.append(b)});
+     stage.append(tabs);
+   }
+   stage.append(screen);body.append(stage);show(0);
+ }
+ body.append(info);
+ wrap.append(head,body);
  return wrap;
 }
 function showPresentation(c,action){
