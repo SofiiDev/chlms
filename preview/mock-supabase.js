@@ -33,7 +33,7 @@ function onSubmission(sub,old){
 const defaults={
  courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',created_at:now(),sequential:false,passing_score:60,module_order:[],unit_dates:{}}),
  enrolments:()=>({student_id:uid(),enrolled_at:now()}),
- activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,lockdown:true,block_split:true,max_away_seconds:null}),
+ activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,lockdown:true,block_split:true,max_away_seconds:null,retakes:0,retake_only_failed:true}),
  notifications:()=>({id:crypto.randomUUID(),created_at:now(),read_at:null}),
  submissions:()=>({student_id:uid(),submitted_at:now(),grade:null,feedback:null,file_path:null}),
  completions:()=>({student_id:uid(),score:null}),
@@ -135,41 +135,49 @@ const rpc={
    const prompts=a.kind==='exam'?data.exam_items[aid]:a.questions;
    let att=null;
    if(a.kind==='exam'&&!teaches(a.course_id)){
-     att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid());
-     if(!att)return fail('Primero comenzá el examen');
-     if(att.submitted_at)return fail('Este examen ya fue entregado');
+     att=data.exam_attempts.filter(x=>x.activity_id===aid&&x.student_id===uid()&&!x.submitted_at).sort((x,y)=>y.attempt_no-x.attempt_no)[0];
+     if(!att)return fail('Este examen ya fue entregado o no comenzó');
      if(att.deadline&&Date.now()>Date.parse(att.deadline)+90000)return fail('El tiempo del examen terminó');
-     att.submitted_at=now();
    }
    const feedback=keys.map((k,i)=>({ok:responses[i]===k.correct,text:k.explanation}));
    const score=Math.round(100*feedback.filter(f=>f.ok).length/keys.length);
    if(!teaches(a.course_id)){
      if(a.kind==='exam'){
-       if(data.submissions.some(s=>s.activity_id===aid&&s.student_id===uid()))return fail('Este examen ya fue entregado');
-       const sub={...defaults.submissions(),activity_id:aid,student_name:display_name,answer:responses.map((r,i)=>(i+1)+'. '+(r<0?'(sin responder)':prompts[i].options[r])).join('\n'),grade:score,feedback:feedback.filter(f=>f.ok).length+' de '+keys.length+' respuestas correctas.'+(att?.incidents?' Incidentes registrados: '+att.incidents+'.':'')};
-       data.submissions.push(sub);onSubmission(sub,null);
+       att.submitted_at=now();att.score=score;
+       const n=att.attempt_no,hits=feedback.filter(f=>f.ok).length;
+       const note=(n>1?'Recuperatorio '+(n-1)+': ':'')+hits+' de '+keys.length+' respuestas correctas.'+(att.incidents?' Incidentes registrados: '+att.incidents+'.':'')+(n>1?' Se conserva la mejor nota.':'');
+       const answer=responses.map((r,i)=>(i+1)+'. '+(r<0?'(sin responder)':prompts[i].options[r])).join(String.fromCharCode(10));
+       const old=data.submissions.find(s=>s.activity_id===aid&&s.student_id===uid());
+       if(old){Object.assign(old,{answer,feedback:note,submitted_at:now(),grade:Math.max(old.grade??0,score)})}
+       else{const sub={...defaults.submissions(),activity_id:aid,student_name:display_name,answer,grade:score,feedback:note};data.submissions.push(sub);onSubmission(sub,null)}
+       if(n>1){const c=data.courses.find(x=>x.id===a.course_id);notify({user_id:c.owner_id,course_id:c.id,activity_id:aid,student_id:uid(),kind:'exam',title:'Recuperatorio rendido: '+a.title,body:display_name+' · '+c.title+' · '+score+' / 100'})}
      }
      const c=data.completions.find(x=>x.activity_id===aid&&x.student_id===uid());
      if(c)c.score=Math.max(c.score??0,score);else data.completions.push({activity_id:aid,student_id:uid(),score});
      save();
    }
-   return ok({score,feedback});
+   return ok({score,feedback,attempt_no:att?.attempt_no||1});
  },
  start_exam({aid}){
    const a=data.activities.find(x=>x.id===aid&&x.kind==='exam');
    if(!a||!inCourse(a.course_id))return fail('Examen no disponible');
    const items=data.exam_items[aid];
-   if(teaches(a.course_id))return ok({items,started_at:now(),server_now:now(),incidents:0,preview:true,deadline:a.time_limit?new Date(Date.now()+a.time_limit*60000).toISOString():null});
+   const limit=()=>{const l=a.time_limit?Math.min(Date.now()+a.time_limit*60000,a.due_at?Date.parse(a.due_at):Infinity):a.due_at?Date.parse(a.due_at):null;return l?new Date(l).toISOString():null};
+   if(teaches(a.course_id))return ok({items,started_at:now(),server_now:now(),incidents:0,preview:true,attempt_no:1,deadline:limit()});
    if(a.available_at&&Date.parse(a.available_at)>Date.now())return fail('El examen todavía no está disponible');
-   let att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid());
-   if(att?.submitted_at)return fail('Este examen ya fue entregado');
-   if(!att){
-     if(a.due_at&&Date.parse(a.due_at)<=Date.now())return fail('El examen ya cerró');
-     const lim=a.time_limit?Math.min(Date.now()+a.time_limit*60000,a.due_at?Date.parse(a.due_at):Infinity):a.due_at?Date.parse(a.due_at):null;
-     att={activity_id:aid,student_id:uid(),started_at:now(),deadline:lim?new Date(lim).toISOString():null,submitted_at:null,incidents:0,log:[]};
-     data.exam_attempts.push(att);save();
+   const mine=data.exam_attempts.filter(x=>x.activity_id===aid&&x.student_id===uid()).sort((x,y)=>(x.attempt_no||1)-(y.attempt_no||1));
+   let att=mine[mine.length-1],next=1;
+   if(att&&!att.submitted_at)return ok({items,started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:att.incidents,attempt_no:att.attempt_no||1});
+   if(att){
+     const c=data.courses.find(x=>x.id===a.course_id);
+     if((att.attempt_no||1)>=1+(a.retakes||0))return fail('Ya usaste todos los intentos de este examen');
+     if(a.retake_only_failed!==false&&(att.score??0)>=(c.passing_score??60))return fail('Ya aprobaste este examen: el recuperatorio es solo para quien no aprobó');
+     next=(att.attempt_no||1)+1;
    }
-   return ok({items,started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:att.incidents});
+   if(a.due_at&&Date.parse(a.due_at)<=Date.now())return fail('El examen ya cerró');
+   att={activity_id:aid,student_id:uid(),attempt_no:next,started_at:now(),deadline:limit(),submitted_at:null,incidents:0,log:[],score:null};
+   data.exam_attempts.push(att);save();
+   return ok({items,started_at:att.started_at,deadline:att.deadline,server_now:now(),incidents:0,attempt_no:next});
  },
  log_exam_event({aid,what}){
    const att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid()&&!x.submitted_at);

@@ -42,7 +42,7 @@ export function seed(){
      {prompt:'El ___ es una fecha clave para revisar el avance.',options:['hito','presupuesto','equipo']},
      {prompt:'Todo proyecto termina con una etapa de ___.',options:['inicio','compra','cierre']}]}),
    A({id:'a-task',module:'Unidad 2 · Planificación',kind:'assignment',title:'Tu primer plan',body:'Elegí un proyecto personal o laboral y armá un plan con: objetivo, alcance, tres hitos con fecha y dos riesgos.\n\nPodés escribirlo acá o adjuntar un documento.',accepts_files:true,due_at:at(5,23)}),
-   A({id:'a-midterm',module:'Unidad 2 · Planificación',kind:'exam',title:'Parcial de la unidad 2',body:'Examen con tiempo. Leé las condiciones antes de comenzar.',time_limit:5,max_incidents:5,max_away_seconds:30,due_at:at(7,23),question_count:3}),
+   A({id:'a-midterm',module:'Unidad 2 · Planificación',kind:'exam',title:'Parcial de la unidad 2',body:'Examen con tiempo. Leé las condiciones antes de comenzar.',time_limit:5,max_incidents:5,max_away_seconds:30,retakes:1,due_at:at(7,23),question_count:3}),
    A({id:'a-u3',module:'Unidad 3 · Cierre',kind:'lesson',title:'Cerrar y aprender',body:'El cierre incluye entregar, evaluar resultados y registrar aprendizajes para el próximo proyecto.'}),
    A({id:'a-exam',module:'Unidad 3 · Cierre',kind:'exam',title:'Examen final',body:'Un solo intento. Leé con atención.',available_at:at(12,9),questions:[
      {prompt:'¿Qué etapa sigue a la ejecución?',options:['Cierre','Control','Definición']},
@@ -99,7 +99,7 @@ files[C+'/guia-proyectos.pdf']='data:text/plain;charset=utf-8,'+encodeURICompone
    ],
    teachers:[{user_id:T}],
    enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,exam_items,
-   exam_attempts:[{activity_id:'a-midterm',student_id:'u-bruno',started_at:ago(1),deadline:new Date(Date.now()-day+300000).toISOString(),submitted_at:new Date(Date.now()-day+240000).toISOString(),incidents:4,log:[{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'copiar'},{at:ago(1),kind:'foco'}]}],
+   exam_attempts:[{activity_id:'a-midterm',student_id:'u-bruno',attempt_no:1,score:33,started_at:ago(1),deadline:new Date(Date.now()-day+300000).toISOString(),submitted_at:new Date(Date.now()-day+240000).toISOString(),incidents:4,log:[{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'copiar'},{at:ago(1),kind:'foco'}]}],
    notifications:[
      {id:'n1',user_id:T,course_id:C,activity_id:'a-task',student_id:'u-carla',kind:'submission',title:'Nueva entrega para corregir: Tu primer plan',body:'Carla Ríos · Planificación de un proyecto · con archivo adjunto',created_at:ago(1),read_at:null},
      {id:'n2',user_id:T,course_id:C,activity_id:'a-task',student_id:'u-ana',kind:'submission',title:'Nueva entrega para corregir: Tu primer plan',body:'Ana Gómez · Planificación de un proyecto',created_at:ago(2),read_at:ago(2)}],

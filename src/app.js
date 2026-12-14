@@ -324,24 +324,52 @@ function countdown(due,label){
 }
 async function examView(ctx,a,saved,review){
  const {teacher,preview,course}=ctx,pass=course.passing_score??60;
- if(saved&&!teacher){
-   const c=card(el('h3',preview?'Examen de prueba (no enviado)':'Examen entregado'),el('strong',saved.grade+' / 100',saved.grade>=pass?'grade-badge pass':'grade-badge fail'),el('p',saved.feedback));
-   if(preview)c.append(el('p','⚠ Vista rápida: este resultado no se guardó ni le llegó al docente.','muted'));
-   if(saved.grade<pass&&review){const r=reviewLink(review);r.hidden=false;c.append(r)}
-   return c;
- }
- const own=teacher||preview?[]:await read(db.from('exam_attempts').select('*').eq('activity_id',a.id).eq('student_id',user.id));
- if(!teacher&&!own[0]&&a.due_at&&Date.parse(a.due_at)<=Date.now())return card(el('h3','Examen cerrado'),el('p','Cerró el '+dateTime(a.due_at)+'. Si no llegaste a rendirlo, escribile a tu docente.','muted'));
+ const own=teacher||preview?[]:await read(db.from('exam_attempts').select('*').eq('activity_id',a.id).eq('student_id',user.id).order('attempt_no'));
+ const last=own[own.length-1]||null,inProgress=last&&!last.submitted_at?last:null;
+ const tries=preview?(preview.tries?.[a.id]||[]):own.filter(x=>x.submitted_at).map(x=>x.score);
+ const allowed=1+(a.retakes||0),closed=a.due_at&&Date.parse(a.due_at)<=Date.now();
+ const lastScore=tries.length?tries[tries.length-1]:saved?.grade;
+ const failed=(lastScore??0)<pass;
+ const canRetake=!teacher&&saved&&!inProgress&&tries.length<allowed&&!closed&&(a.retake_only_failed===false||failed);
  const holder=box();
- holder.append(examRunner(ctx,a,{attempt:own[0]||null,finish:async r=>{
+ const runner=(attempt,attemptNo)=>examRunner(ctx,a,{attempt,attemptNo,finish:async r=>{
    lastResult={id:a.id,result:r};
-   if(preview){preview.completed.add(a.id);preview.scores.set(a.id,r.score);preview.answers.set(a.id,{activity_id:a.id,title:a.title,grade:r.score,feedback:r.feedback.filter(f=>f.ok).length+' de '+r.feedback.length+' correctas.',submitted_at:new Date().toISOString(),answer:'Examen'})}
+   if(preview){
+     preview.tries=preview.tries||{};const list=preview.tries[a.id]=[...(preview.tries[a.id]||[]),r.score];
+     const best=Math.max(...list);
+     preview.completed.add(a.id);preview.scores.set(a.id,best);
+     preview.answers.set(a.id,{activity_id:a.id,title:a.title,grade:best,feedback:(list.length>1?'Recuperatorio '+(list.length-1)+': ':'')+r.feedback.filter(f=>f.ok).length+' de '+r.feedback.length+' correctas.',submitted_at:new Date().toISOString(),answer:'Examen'});
+   }
    if(!teacher)return render();
-   const res=card(el('h3','Resultado de prueba · '+r.score+' / 100'),el('p','⚠ Esto fue una prueba: no se envió al docente ni quedó registrado.','muted'));
+   const res=card(el('h3','Resultado de prueba'+(attemptNo>1?' · recuperatorio '+(attemptNo-1):'')+' · '+r.score+' / 100'),el('p','⚠ Esto fue una prueba: no se envió al docente ni quedó registrado.','muted'));
    const list=el('ol',null,'feedback-list');
    r.feedback.forEach((f,i)=>{const li=el('li',null,f.ok?'ok':'review');li.style.setProperty('--i',i);li.append(el('span',f.ok?'✓':'✗','mark'),el('p',f.text||''));list.append(li)});
    res.append(list,btn('Probar de nuevo',()=>render()));holder.replaceChildren(res);
- }}));
+ }});
+ if(saved&&!teacher&&!inProgress){
+   const c=card(el('h3',preview?'Examen de prueba (no enviado)':'Examen entregado'),el('strong',saved.grade+' / 100',saved.grade>=pass?'grade-badge pass':'grade-badge fail'),el('p',saved.feedback));
+   if(tries.length>1||a.retakes){
+     const hist=el('ul',null,'attempt-history');
+     tries.forEach((t,i)=>hist.append(el('li',(i?'Recuperatorio '+i:'Examen')+': '+(t??'—')+' / 100',t!=null&&t>=pass?'pass':'fail')));
+     if(tries.length)c.append(el('h4','Intentos'),hist);
+     if(tries.length>1)c.append(el('small','Se conserva la mejor nota.','muted'));
+   }
+   if(preview)c.append(el('p','⚠ Vista rápida: este resultado no se guardó ni le llegó al docente.','muted'));
+   if(canRetake){
+     const left=allowed-tries.length;
+     const go=btn('↻ Rendir recuperatorio '+tries.length+' de '+(allowed-1),()=>{holder.replaceChildren(runner(null,tries.length+1))},'primary');
+     c.append(el('p','Podés rendir un recuperatorio: las preguntas y las respuestas aparecen en otro orden.'+(left>1?' Te quedan '+left+' intentos.':' Es tu último intento.'),'retake-note'),go);
+   }else if(a.retakes&&tries.length<allowed&&!failed&&a.retake_only_failed!==false)c.append(el('small','Aprobaste: el recuperatorio es solo para quien no aprobó.','muted'));
+   else if(a.retakes&&tries.length>=allowed)c.append(el('small','Usaste todos los intentos.','muted'));
+   if(failed&&review){const r=reviewLink(review);r.hidden=false;c.append(r)}
+   holder.append(c);return holder;
+ }
+ if(!teacher&&!inProgress&&closed)return card(el('h3','Examen cerrado'),el('p','Cerró el '+dateTime(a.due_at)+'. Si no llegaste a rendirlo, escribile a tu docente.','muted'));
+ holder.append(runner(inProgress,inProgress?.attempt_no||1));
+ if(teacher&&a.retakes){
+   const alt=btn('Probar como recuperatorio (otro orden)',()=>holder.replaceChildren(runner(null,2)),'link-button');
+   holder.append(alt);
+ }
  return holder;
 }
 async function markDone(ctx,a){
@@ -349,6 +377,58 @@ async function markDone(ctx,a){
 }
 
 // ---------- Aula ----------
+/** Tablero con el estado de cada unidad: avance propio (alumno) o de la clase (docente). */
+async function unitOverview(ctx,st,open){
+ const {course:c,teacher,items}=ctx;
+ if(!st.units.length)return null;
+ const wrap=el('section',null,'unit-overview');wrap.setAttribute('aria-label','Estado de las unidades');
+ const grid=el('div',null,'unit-cards');
+ const bar=(pct,cls='')=>{const m=el('div',null,'unit-bar '+cls);const f=el('span');f.style.width=Math.max(0,Math.min(100,pct))+'%';m.append(f);return m};
+ if(!teacher){
+   wrap.append(el('h3','Estado de tus unidades'));
+   for(const u of st.units){
+     const pct=u.total?Math.round(100*u.done/u.total):0;
+     const b=el('button',null,'unit-card '+u.status);b.type='button';
+     b.append(el('span',u.name,'unit-card-name'),el('span',(u.locked?'🔒 ':u.status==='approved'?'✓ ':'')+statusText[u.status],'status-chip '+u.status),
+       el('strong',pct+' %','unit-pct'),bar(pct,u.status),
+       el('small',u.done+' de '+u.total+' actividades'+(u.average!=null?' · promedio '+u.average:'')));
+     if(u.locked&&u.opensAt&&u.waiting)b.append(el('small','📅 Abre el '+new Date(u.opensAt).toLocaleDateString('es-AR',{day:'numeric',month:'short'}),'unit-date'));
+     const first=u.items[0];b.disabled=!first;b.onclick=()=>first&&open(first.id);
+     grid.append(b);
+   }
+   wrap.append(grid);return wrap;
+ }
+ // Docente: avance de toda la clase en cada unidad.
+ const [roster,completions,submissions]=await Promise.all([
+   read(db.rpc('course_roster',{cid:c.id})),
+   read(db.from('completions').select('activity_id,student_id,score,activities!inner(course_id)').eq('activities.course_id',c.id)),
+   read(db.from('submissions').select('activity_id,student_id,grade,activities!inner(course_id)').eq('activities.course_id',c.id))
+ ]);
+ const recs=new Map(roster.map(r=>[r.student_id,{done:new Set(),scores:new Map()}]));
+ for(const x of completions){const r=recs.get(x.student_id);if(!r)continue;r.done.add(x.activity_id);if(x.score!=null)r.scores.set(x.activity_id,x.score)}
+ for(const x of submissions){const r=recs.get(x.student_id);if(!r)continue;r.done.add(x.activity_id);r.scores.set(x.activity_id,x.grade)}
+ const per=[...recs.values()].map(r=>standing(c,items,r,{}));
+ const n=per.length;
+ wrap.append(el('h3','Estado de las unidades'),el('small',n?'Avance promedio de '+n+(n===1?' estudiante':' estudiantes')+'.':'Todavía no hay estudiantes inscriptos.','muted'));
+ st.units.forEach((u,k)=>{
+   const mine=per.map(p=>p.units[k]).filter(Boolean);
+   const pct=mine.length?Math.round(mine.reduce((t,x)=>t+(x.total?x.done/x.total:0),0)/mine.length*100):0;
+   const approved=mine.filter(x=>x.status==='approved').length;
+   const ids=new Set(u.items.map(x=>x.id));
+   const pending=submissions.filter(x=>ids.has(x.activity_id)&&x.grade==null).length;
+   const avg=mine.map(x=>x.average).filter(x=>x!=null);
+   const b=el('button',null,'unit-card teacher');b.type='button';
+   b.append(el('span',u.name,'unit-card-name'),el('strong',pct+' %','unit-pct'),bar(pct),
+     el('small','Completado promedio · '+u.total+' actividades'),
+     el('small','✓ '+approved+' de '+n+' aprobaron'+(avg.length?' · promedio '+Math.round(avg.reduce((a,b)=>a+b,0)/avg.length):'')));
+   if(pending)b.append(el('small','✎ '+pending+(pending===1?' entrega por corregir':' entregas por corregir'),'unit-pending'));
+   if(u.opensAt&&u.opensAt>Date.now())b.append(el('small','📅 Abre el '+new Date(u.opensAt).toLocaleDateString('es-AR',{day:'numeric',month:'short'}),'unit-date'));
+   const first=u.items[0];b.disabled=!first;b.onclick=()=>first&&open(first.id);
+   grid.append(b);
+ });
+ wrap.append(grid);return wrap;
+}
+
 async function content(ctx){
  const {course:c,teacher,preview,items,record,answers}=ctx;
  const st=standing(c,items,record,{pendingPasses:!!preview});
@@ -521,6 +601,8 @@ async function content(ctx){
    drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
  }
  const layout=el('div',null,'room');layout.append(index,viewer);
+ const overview=await unitOverview(ctx,st,id=>open(id)).catch(()=>null);
+ if(overview)wrap.append(overview);
  if(teacher)wrap.append(creator(builderCtx));
  wrap.append(layout);return wrap;
 }

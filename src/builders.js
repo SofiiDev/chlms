@@ -57,8 +57,10 @@ async function attachmentsFrom(ctx,v,a){
 function examFields(a){
  const box=card(el('h4','Condiciones del examen'));box.classList.add('exam-settings');
  box.append(
-   field('time_limit','Tiempo para resolverlo (minutos, vacío = sin límite)','number',a?.time_limit??60,{required:false,min:1,max:600}),
+   field('time_limit','⏱ Tiempo para resolverlo (minutos, vacío = sin límite)','number',a?(a.time_limit??''):60,{required:false,min:1,max:600,hint:a&&!a.time_limit?'Este examen no tiene timer. Escribí los minutos para activarlo.':'El timer arranca cuando el estudiante comienza y sigue corriendo aunque cierre la página.'}),
    field('due_at','Cierre: no se puede comenzar después de esta fecha','datetime-local',localInput(a?.due_at),{required:false}),
+   field('retakes','Recuperatorios permitidos (0 a 5)','number',a?.retakes??0,{min:0,max:5,hint:'Cada recuperatorio muestra las preguntas y las opciones en otro orden. Se conserva la mejor nota.'}),
+   field('retake_only_failed','Solo pueden recuperar quienes no aprobaron','checkbox',a?a.retake_only_failed!==false:true),
    field('max_incidents','Incidentes antes de entregar automáticamente (0 = solo registrar)','number',a?.max_incidents??3,{min:0,max:50}),
    field('shuffle_items','Mezclar preguntas y opciones para cada estudiante','checkbox',a?a.shuffle_items:true),
    field('require_fullscreen','Exigir pantalla completa','checkbox',a?a.require_fullscreen:false),
@@ -89,6 +91,7 @@ async function rowFrom(ctx,v,kind,a){
  if(kind==='exam'){
    out.time_limit=v.time_limit?Number(v.time_limit):null;out.max_incidents=Number(v.max_incidents||0);
    out.shuffle_items=!!v.shuffle_items;out.require_fullscreen=!!v.require_fullscreen;
+   out.retakes=Number(v.retakes||0);out.retake_only_failed=!!v.retake_only_failed;
    out.lockdown=!!v.lockdown;out.block_split=!!v.block_split;out.max_away_seconds=v.max_away_seconds===''||v.max_away_seconds==null?null:Number(v.max_away_seconds);
  }
  if(tests.includes(kind))out.review_id=v.review_id||null;

@@ -177,7 +177,7 @@ function csv(course,units,graded,rows){
 const kinds={pestaña:'Salió de la pestaña',foco:'Salió a otra ventana o aplicación',pantalla:'Salió de pantalla completa',copiar:'Intentó copiar o pegar',atajo:'Usó un atajo bloqueado',captura:'Captura de pantalla',imprimir:'Intentó imprimir',ventana:'Achicó la ventana o dividió la pantalla',monitores:'Tiene varias pantallas conectadas'};
 function integrity(ctx,attempts,names){
  const t=el('table',null,'gradebook integrity'),head=el('tr');
- for(const h of ['Estudiante','Examen','Comenzó','Duración','Estado','Incidentes',''])head.append(el('th',h));
+ for(const h of ['Estudiante','Examen','Intento','Comenzó','Duración','Estado','Incidentes',''])head.append(el('th',h));
  const thead=el('thead');thead.append(head);const body=el('tbody');
  for(const x of attempts){
    const tr=el('tr'),who=el('th',names.get(x.student_id)||'Estudiante');
@@ -197,12 +197,13 @@ function integrity(ctx,attempts,names){
      d.append(ul);inc.append(d);
    }
    const reset=btn('Permitir rendir de nuevo',async()=>{
-     if(!confirm('Se borran el intento, la entrega y la nota de este examen para '+(names.get(x.student_id)||'el estudiante')+'. ¿Continuar?'))return;
+     if(!confirm('Se borran todos los intentos, la entrega y la nota de este examen para '+(names.get(x.student_id)||'el estudiante')+'. ¿Continuar?'))return;
      await read(ctx.db.rpc('reset_exam',{aid:x.activity_id,sid:x.student_id}));message('Listo: puede volver a rendir.');await ctx.refresh();
    },'link-button');
    const tdReset=el('td');tdReset.append(reset);
-   tr.append(who,el('td',x.activities.title),el('td',dateTime(x.started_at)),el('td',mins),Object.assign(el('td'),{}),inc,tdReset);
-   tr.children[4].append(state);body.append(tr);
+   const nth=x.attempt_no>1?'Recuperatorio '+(x.attempt_no-1):'Examen';
+   tr.append(who,el('td',x.activities.title),el('td',nth+(x.score!=null?' · '+x.score+'/100':'')),el('td',dateTime(x.started_at)),el('td',mins),Object.assign(el('td'),{}),inc,tdReset);
+   tr.children[5].append(state);body.append(tr);
  }
  t.append(thead,body);
  const wrap=el('div',null,'book-scroll');wrap.append(t);

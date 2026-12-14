@@ -16,7 +16,8 @@ function rules(a){
    a.question_count?a.question_count+' preguntas de opción múltiple.':null,
    a.time_limit?'Tenés '+a.time_limit+' minutos desde que comenzás. El reloj sigue corriendo aunque cierres la página.':'Sin límite de tiempo por intento.',
    a.due_at?'Cierra el '+dateTime(a.due_at)+' ('+relative(a.due_at)+'). Si empezás cerca del cierre, tenés hasta esa hora.':null,
-   'Un solo intento. Al terminar el tiempo se entrega automáticamente lo que respondiste.',
+   a.retakes?'Tenés '+a.retakes+(a.retakes===1?' recuperatorio':' recuperatorios')+(a.retake_only_failed!==false?' si no aprobás':'')+', con las preguntas y respuestas en otro orden. Se conserva la mejor nota.':'Un solo intento.',
+   'Al terminar el tiempo se entrega automáticamente lo que respondiste.',
    'Cambiar de pestaña o de ventana, salir de pantalla completa o intentar copiar queda registrado para tu docente.'+(a.max_incidents?' Con '+a.max_incidents+' incidentes el examen se entrega solo.':''),
    a.require_fullscreen?'El examen se rinde en pantalla completa.':null,
    a.lockdown!==false?'Si salís del examen (otra pestaña, otra app, otra ventana), las preguntas se ocultan hasta que vuelvas.':null,
@@ -32,12 +33,12 @@ function rules(a){
  * @param attempt  intento propio en curso o null
  * @param finish   (resultado) => Promise  — al entregar
  */
-export function examRunner(ctx,a,{attempt,finish}){
+export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
  const {db,user,teacher}=ctx;
  const area=card();area.classList.add('exam-card');
  const resume=attempt&&!attempt.submitted_at;
- const start=el('button',resume?'Continuar examen':teacher?'Probar el examen (vista docente)':'Comenzar examen','primary exam-start');start.type='button';
- area.append(el('h3',resume?'Tenés un examen en curso':'Antes de comenzar'),rules(a));
+ const start=el('button',resume?'Continuar examen':teacher?(wanted>1?'Probar el recuperatorio (vista docente)':'Probar el examen (vista docente)'):wanted>1?'Comenzar recuperatorio '+(wanted-1):'Comenzar examen','primary exam-start');start.type='button';
+ area.append(el('h3',resume?'Tenés un examen en curso':wanted>1?'Recuperatorio '+(wanted-1)+' · antes de comenzar':'Antes de comenzar'),rules(a));
  if(resume&&attempt.deadline)area.append(el('p','Tu intento vence el '+dateTime(attempt.deadline)+'.','exam-warning'));
  area.append(start);
  if(teacher||ctx.preview)area.append(el('p','Modo de prueba: las advertencias, el bloqueo y la entrega automática funcionan igual que para un estudiante, pero no se guardan.','muted'));
@@ -52,10 +53,21 @@ export function examRunner(ctx,a,{attempt,finish}){
  };
 
  function run(session){
-   const items=session.items||[],n=items.length,offset=Date.parse(session.server_now)-Date.now();
+   const items=session.items||[],n=items.length,serverNow=Date.parse(session.server_now),offset=Number.isFinite(serverNow)?serverNow-Date.now():0;
    const deadline=session.deadline?Date.parse(session.deadline):null;
-   const rand=seeded(user.id+':'+a.id),qOrder=order(n,rand,a.shuffle_items),oOrder=items.map(q=>order(q.options.length,rand,a.shuffle_items));
-   const store='exam:'+user.id+':'+a.id,answers=JSON.parse(localStorage.getItem(store)||'{}');
+   // Cada intento (examen o recuperatorio) tiene su propio orden de preguntas y de opciones.
+   const attemptNo=session.preview?wanted:(session.attempt_no||1);
+   const plan=k=>{const r=seeded(user.id+':'+a.id+':'+k),q=order(n,r,a.shuffle_items||k>1);return {q,o:items.map(x=>order(x.options.length,r,a.shuffle_items||k>1))}};
+   const differ=(x,y)=>x.length<2||x.some((v,i)=>v!==y[i]);
+   const rot=x=>x.length<2?x:[...x.slice(1),x[0]];
+   let {q:qOrder,o:oOrder}=plan(attemptNo);
+   if(attemptNo>1){
+     // Garantiza un orden distinto al del intento anterior (con pocas preguntas podría coincidir).
+     const prev=plan(attemptNo-1);
+     if(!differ(qOrder,prev.q))qOrder=rot(qOrder);
+     oOrder=oOrder.map((o,i)=>differ(o,prev.o[i])?o:rot(o));
+   }
+   const store='exam:'+user.id+':'+a.id+':'+attemptNo,answers=JSON.parse(localStorage.getItem(store)||'{}');
    // Sin intento real en el servidor (docente o vista rápida) las advertencias se cuentan acá.
    const local=teacher||!!ctx.preview||!!session.preview;
    let incidents=session.incidents||0,lastIncident={},sent=false,asking=false;
@@ -64,7 +76,7 @@ export function examRunner(ctx,a,{attempt,finish}){
    document.body.classList.add('exam-mode');
    const bar=el('div',null,'exam-bar'),timer=el('strong',deadline?'':'Sin límite','exam-timer'),progress=el('span',null,'exam-progress'),flags=el('span',null,'exam-flags');
    const submit=el('button','Entregar examen','primary');submit.type='button';
-   bar.append(el('span',a.title,'exam-title'),progress,flags,timer,submit);
+   bar.append(el('span',a.title+(attemptNo>1?' · Recuperatorio '+(attemptNo-1):''),'exam-title'),progress,flags,timer,submit);
    const sheet=el('div',null,'exam-sheet');
    const mark=el('div',null,'exam-watermark');mark.setAttribute('aria-hidden','true');
    const stamp=(user.email||'')+' · '+new Date().toLocaleDateString('es-AR');
@@ -110,8 +122,12 @@ export function examRunner(ctx,a,{attempt,finish}){
 
    // Temporizador con la hora del servidor (no depende del reloj de la computadora).
    if(deadline){
+     let shown=false;
      const tick=()=>{
-       if(sent||!area.isConnected)return;
+       if(sent)return;
+       // Al retomar un intento la pantalla puede no estar dibujada todavía: se espera sin detener el reloj.
+       if(!area.isConnected){if(shown)return;setTimeout(tick,250);return}
+       shown=true;
        const left=deadline-(Date.now()+offset);
        timer.textContent='⏱ '+clock(left);
        timer.classList.toggle('low',left<300000);timer.classList.toggle('critical',left<60000);
@@ -122,7 +138,9 @@ export function examRunner(ctx,a,{attempt,finish}){
    }
 
    // Si la pantalla cambia (por ejemplo, el docente sale de la prueba), se liberan los controles.
-   const guard=setInterval(()=>{if(!area.isConnected){clearInterval(guard);stop.abort();document.body.classList.remove('exam-mode')}},1000);
+   // "alive" es falso solo si la pantalla del examen ya se mostró y después se quitó.
+   let mounted=false;const alive=()=>{if(area.isConnected)mounted=true;return area.isConnected||!mounted};
+   const guard=setInterval(()=>{if(!alive()){clearInterval(guard);stop.abort();document.body.classList.remove('exam-mode')}},1000);
 
    // ---- Antitrampa ----
    const warn=el('div',null,'exam-alert');warn.setAttribute('role','alert');area.append(warn);
@@ -195,7 +213,8 @@ export function examRunner(ctx,a,{attempt,finish}){
    }
    // Además del evento blur, se revisa el foco periódicamente (detecta clics en otra app o en la barra del navegador).
    const focusPoll=setInterval(()=>{
-     if(!area.isConnected||sent){clearInterval(focusPoll);return}
+     if(!alive()||sent){clearInterval(focusPoll);return}
+     if(!area.isConnected)return;
      if(document.hidden||!document.hasFocus())leave(document.hidden?'pestaña':'foco',document.hidden?'Saliste de la pestaña del examen.':'Cambiaste a otra ventana o aplicación.');
      else back();
      if(tooSmall()){
