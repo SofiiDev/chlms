@@ -106,8 +106,14 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
 ## Lecciones por bloques (migración 016)
 
 - **Editor por bloques:** lecciones y tareas se arman con bloques que se arrastran desde la barra (con mouse o con el dedo, desde el ícono ⠿) o se agregan tocándolos. Hay títulos, párrafos (con **negrita** y *cursiva*), listas, destacados, citas, imágenes, videos de YouTube, archivos, documentos de Drive y enlaces. Los bloques **Sección**, **Columnas** y **Desplegable** contienen otros bloques, hasta 3 niveles. Cada bloque tiene ↑ ↓ (también con las flechas del teclado sobre ⠿), duplicar y eliminar. «👁 Vista previa» muestra cómo lo ve el alumnado. Las lecciones viejas se convierten solas a bloques al editarlas.
+- **Vista previa al costado:** con «◧ Vista previa al costado» el editor se divide en dos: los bloques a la izquierda y, a la derecha, la lección como la ve el alumnado, que se actualiza mientras se escribe. Al abrirla se contrae el recorrido del curso para dar espacio. En pantallas angostas queda el botón «👁 Vista previa».
+- **Secciones temáticas con íconos:** la barra trae secciones listas (Vocabulario, Herramientas, Archivos, Videos, Tareas, Idea clave). Cada sección o desplegable puede llevar uno de 19 íconos propios, uno de 6 colores y un nombre de etiqueta a elección («🎨 Agregar ícono temático»).
 - **Documentos sin descargar:** los documentos de Drive se leen dentro de la lección, con botón de pantalla completa. Los PDF subidos se abren en un visor dentro del campus en computadoras; en el celular los abre el visor del sistema.
 - **Capturas en el celular:** ningún navegador puede bloquear ni detectar una captura de pantalla en el celular. Por eso el examen muestra una marca de agua con el nombre, el email y la hora del estudiante: cualquier captura que circule identifica quién la sacó y cuándo.
+
+## Recorrido del curso contraíble
+
+En computadora y tablet, el botón ««» del recorrido lo reduce a un riel angosto con la posición (3/11), el avance, los pasos de la unidad actual y las flechas anterior/siguiente; «»» lo vuelve a abrir. El campus recuerda la elección. En el celular el recorrido sigue siendo el desplegable de arriba.
 
 ## Vista previa sin Supabase
 

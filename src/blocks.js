@@ -2,6 +2,7 @@
 // secciones, columnas y desplegables) y la vista del alumnado. Todo se dibuja sin innerHTML.
 import {el,upload,signed,message} from './ui.js';
 import {parseResource,resourceLinks} from './resources.js';
+import {ICONS,COLORS,icon,badge,colorOf} from './icons.js';
 
 export const TYPES={
  h:{icon:'H',label:'Título',group:'Texto',make:()=>({text:'',level:2})},
@@ -14,15 +15,16 @@ export const TYPES={
  file:{icon:'📎',label:'Archivo',group:'Multimedia',make:()=>({path:null,name:'',size:0})},
  drive:{icon:'📄',label:'Documento de Drive',group:'Multimedia',make:()=>({ref:null,title:''})},
  link:{icon:'🔗',label:'Enlace',group:'Multimedia',make:()=>({url:'',label:''})},
- section:{icon:'▭',label:'Sección',group:'Estructura',box:true,make:()=>({title:'',kids:[[]]})},
+ section:{icon:'▭',label:'Sección',group:'Estructura',box:true,make:()=>({title:'',kids:[[]],icon:null,color:'teal',label:''})},
  cols:{icon:'▥',label:'Columnas',group:'Estructura',box:true,make:()=>({kids:[[],[]]})},
- toggle:{icon:'▸',label:'Desplegable',group:'Estructura',box:true,make:()=>({title:'',kids:[[]]})},
+ toggle:{icon:'▸',label:'Desplegable',group:'Estructura',box:true,make:()=>({title:'',kids:[[]],icon:null,color:'teal',label:''})},
  hr:{icon:'—',label:'Separador',group:'Estructura',make:()=>({})}
 };
 const TONES={info:['💡','Para tener en cuenta'],tip:['✅','Consejo'],warn:['⚠️','Atención']};
 const MAX_DEPTH=3,MAX_BLOCKS=300;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const newBlock=t=>({id:uid(),t,...TYPES[t].make()});
+const themed=(k,color)=>({...newBlock('section'),icon:k,color});
 const height=b=>TYPES[b.t]?.box?1+Math.max(0,...b.kids.flat().map(height)):0;
 const walk=(list,fn)=>{for(const b of list){fn(b);if(b.kids)for(const k of b.kids)walk(k,fn)}};
 const count=list=>{let n=0;walk(list,()=>n++);return n};
@@ -81,7 +83,7 @@ const sizeText=s=>!s?'':s<1048576?Math.max(1,Math.round(s/1024))+' KB':(s/104857
 const fileIcon=name=>{const e=(name.split('.').pop()||'').toLowerCase();return e==='pdf'?'📕':['doc','docx'].includes(e)?'📘':['xls','xlsx','csv'].includes(e)?'📗':['ppt','pptx'].includes(e)?'📙':'📎'};
 
 /** Dibuja la lección para el alumnado. video(id) devuelve el reproductor protegido. */
-export function renderBlocks(list,{images=new Map(),files=new Map(),video}={}){
+export function renderBlocks(list,{images=new Map(),files=new Map(),video,drive}={}){
  const root=el('div',null,'lesson-blocks');
  const draw=(items,into)=>{for(const b of items){const n=one(b);if(n)into.append(n)}};
  function one(b){
@@ -94,12 +96,17 @@ export function renderBlocks(list,{images=new Map(),files=new Map(),video}={}){
      case 'hr':return el('hr','','bx-hr');
      case 'img':{const f=el('figure',null,'bx-figure'),i=el('img');i.src=images.get(b.path)||'';i.alt=b.alt||'';i.loading='lazy';f.append(i);if(b.caption)f.append(el('figcaption',b.caption));return f}
      case 'yt':return video?video(b.vid):null;
-     case 'drive':return driveViewer(b);
+     case 'drive':return drive?drive(b):driveViewer(b);
      case 'file':{const a=el('a',null,'attachment bx-file');a.href=files.get(b.path)||'#';a.target='_blank';a.rel='noopener';a.append(el('span',fileIcon(b.name),'attachment-icon'),el('span',b.name,'attachment-name'),el('small',/\.pdf$/i.test(b.name)?'Leer ahí mismo · '+sizeText(b.size):sizeText(b.size)));return readInline(a,b.name)}
      case 'link':{const a=el('a',null,'bx-linkcard');a.href=b.url;a.target='_blank';a.rel='noopener noreferrer';let host='';try{host=new URL(b.url).hostname.replace(/^www\./,'')}catch{}a.append(el('span','🔗','bx-link-icon'),box2(el('strong',b.label||host),el('small',host+' ↗')));return a}
-     case 'section':{const s=el('section',null,'bx-section');if(b.title)s.append(el('h3',b.title));draw(b.kids[0],s);return s}
+     case 'section':{const s=el('section',null,'bx-section');
+       if(b.icon&&ICONS[b.icon]){s.classList.add('themed');s.style.setProperty('--tc',colorOf(b.color));const h=el('div',null,'bx-theme-head'),t=el('div');t.append(el('small',b.label||ICONS[b.icon].label,'bx-theme-label'));if(b.title)t.append(el('h3',b.title));h.append(badge(b.icon,b.color,26),t);s.append(h)}
+       else if(b.title)s.append(el('h3',b.title));
+       draw(b.kids[0],s);return s}
      case 'cols':{const g=el('div',null,'bx-cols-view');g.style.setProperty('--n',b.kids.length);for(const k of b.kids){const c=el('div');draw(k,c);g.append(c)}return g}
-     case 'toggle':{const d=el('details',null,'bx-toggle');d.append(el('summary',b.title||'Ver más'));const inner=el('div');draw(b.kids[0],inner);d.append(inner);return d}
+     case 'toggle':{const d=el('details',null,'bx-toggle');const sm=el('summary');
+       if(b.icon&&ICONS[b.icon]){d.classList.add('themed');d.style.setProperty('--tc',colorOf(b.color));sm.append(badge(b.icon,b.color,20),el('span',b.title||b.label||ICONS[b.icon].label))}else sm.textContent=b.title||'Ver más';
+       d.append(sm);const inner=el('div');draw(b.kids[0],inner);d.append(inner);return d}
    }
    return null;
  }
@@ -127,18 +134,52 @@ export function blockEditor(ctx,initial){
    b.addEventListener('click',e=>{if(b.dataset.dragged){delete b.dataset.dragged;return}add(newBlock(t))});
    palette.append(b);
  }
- head.append(palette,modeBtn);
+ const splitBtn=el('button','◧ Vista previa al costado','bx-mode bx-split-btn');splitBtn.type='button';splitBtn.setAttribute('aria-pressed','false');
+ const modes=el('div',null,'bx-modes');modes.append(splitBtn,modeBtn);
+ // Secciones temáticas listas para usar (ícono y color ya elegidos, se pueden cambiar).
+ const PRESETS=[['vocab','purple'],['tools','orange'],['files','blue'],['video','rose'],['task','teal'],['idea','amber']];
+ palette.append(el('span','Temáticas','bx-group'));
+ for(const [k,color] of PRESETS){
+   const b=el('button',null,'bx-chip bx-chip-theme');b.type='button';b.style.setProperty('--tc',colorOf(color));
+   b.append(badge(k,color,16),el('span',ICONS[k].label));b.title='Agregar sección «'+ICONS[k].label+'» (o arrastrala)';
+   b.addEventListener('pointerdown',e=>startDrag(e,{fresh:'section',preset:[k,color],label:ICONS[k].label}));
+   b.addEventListener('click',()=>{if(b.dataset.dragged){delete b.dataset.dragged;return}add(themed(k,color))});
+   palette.append(b);
+ }
+ head.append(palette,modes);
  const canvas=el('div',null,'bx-canvas');
- root.append(head,tip,canvas);
+ const live=el('aside',null,'bx-live');live.setAttribute('aria-label','Vista previa de la lección');
+ const liveHead=el('div',null,'bx-live-head');liveHead.append(el('strong','👁 Así lo ve el alumnado'),el('small','Se actualiza mientras editás'));
+ const liveBody=el('div',null,'bx-live-body');live.append(liveHead,liveBody);
+ const work=el('div',null,'bx-work');work.append(canvas,live);
+ root.append(head,tip,work);
+ new ResizeObserver(()=>root.style.setProperty('--bx-head',head.offsetHeight+'px')).observe(head);
+ // Vista previa: firma las imágenes y archivos una sola vez y muestra videos y Drive livianos (sin recargar iframes).
+ const cache={img:new Map(),file:new Map()};
+ async function signAll(){
+   const {images,files}=blockPaths(tree),need=(m,l)=>l.filter(p=>!m.has(p));
+   const [a,b]=await Promise.all([signed(ctx.db,'course-images',need(cache.img,images)),signed(ctx.db,'course-files',need(cache.file,files))]).catch(()=>[new Map(),new Map()]);
+   for(const [k,v] of a)cache.img.set(k,v);for(const [k,v] of b)cache.file.set(k,v);
+ }
+ const thumb=id=>{const f=el('div',null,'bx-yt-thumb');const i=el('img');i.alt='Video de YouTube';i.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';f.append(i,Object.assign(el('span','▶','bx-yt-play'),{ariaHidden:'true'}));return f};
+ const driveCard=b=>{const c=el('div',null,'bx-live-drive');c.append(el('span','📄','bx-link-icon'),el('span',(b.title||'Documento de Drive')+' · se lee dentro de la lección'));return c};
+ async function previewNode(){await signAll();const v=renderBlocks(tree,{images:cache.img,files:cache.file,video:thumb,drive:driveCard});v.classList.add('bx-preview');return v.childNodes.length?v:el('p','Todavía no hay contenido.','muted')}
+ let split=false,liveTimer;
+ const refresh=()=>{if(!split)return;clearTimeout(liveTimer);liveTimer=setTimeout(async()=>{const top=liveBody.scrollTop;liveBody.replaceChildren(await previewNode());liveBody.scrollTop=top},250)};
+ for(const ev of ['input','change','click'])canvas.addEventListener(ev,refresh);
+ function setSplit(on,user){
+   split=on;root.classList.toggle('split',on);splitBtn.setAttribute('aria-pressed',on);splitBtn.textContent=on?'✕ Cerrar vista al costado':'◧ Vista previa al costado';
+   if(user)localStorage.setItem('bx-split',on?'1':'');
+   if(on){if(previewing)modeBtn.click();if(user)document.querySelector('.room:not(.collapsed) .outline-head .outline-toggle')?.click();refresh()}
+ }
+ splitBtn.onclick=()=>setSplit(!split,true);
  let previewing=false;
  modeBtn.onclick=async()=>{
+   if(split)setSplit(false,true);
    previewing=!previewing;modeBtn.textContent=previewing?'✎ Seguir editando':'👁 Vista previa';modeBtn.setAttribute('aria-pressed',previewing);
    palette.hidden=tip.hidden=previewing;
    if(!previewing)return paint();
-   const {images,files}=blockPaths(tree);
-   const [im,fi]=await Promise.all([signed(ctx.db,'course-images',images),signed(ctx.db,'course-files',files)]).catch(()=>[new Map(),new Map()]);
-   const v=renderBlocks(tree,{images:im,files:fi,video:id=>{const f=el('div',null,'bx-yt-thumb');const i=el('img');i.alt='Video de YouTube';i.src='https://i.ytimg.com/vi/'+id+'/hqdefault.jpg';f.append(i,Object.assign(el('span','▶','bx-yt-play'),{ariaHidden:'true'}));return f}});
-   v.classList.add('bx-preview');canvas.replaceChildren(v.childNodes.length?v:el('p','Todavía no hay contenido.','muted'));
+   canvas.replaceChildren(await previewNode());
  };
 
  function add(b,list=tree){
@@ -156,7 +197,7 @@ export function blockEditor(ctx,initial){
 
  function paint(){
    if(previewing)return;
-   canvas.replaceChildren(drawList(tree,0));
+   canvas.replaceChildren(drawList(tree,0));refresh();
  }
  function drawList(list,depth){
    const n=el('div',null,'bx-list');lists.set(n,list);n.dataset.depth=depth;
@@ -257,6 +298,7 @@ export function blockEditor(ctx,initial){
      case 'link':body.append(input('url',b.url,'Dirección (https://…)',v=>b.url=v,{placeholder:'https://…'}),input('text',b.label,'Texto del enlace (opcional)',v=>b.label=v,{maxLength:200}));break;
      case 'hr':body.append(el('hr'));break;
      case 'section':case 'toggle':
+       body.append(themePicker(b,body));
        body.append(input('text',b.title,b.t==='toggle'?'Lo que se ve antes de desplegar':'Título de la sección (opcional)',v=>b.title=v,{cls:'bx-in-title',maxLength:200}),drawList(b.kids[0],depth+1));break;
      case 'cols':{
        const sel=el('select',null,'bx-level');sel.setAttribute('aria-label','Cantidad de columnas');
@@ -267,10 +309,27 @@ export function blockEditor(ctx,initial){
      }
    }
  }
+ /** Ícono, color y nombre de la etiqueta de una sección o desplegable. */
+ function themePicker(b,body){
+   const d=el('details',null,'bx-theme');const sum=el('summary');
+   const paintSum=()=>{sum.replaceChildren(b.icon?badge(b.icon,b.color,18):el('span','☆','bx-theme-none'),el('span',b.icon?(b.label||ICONS[b.icon].label)+' · cambiar ícono y color':'Agregar ícono temático'));body.closest('.bx-block')?.style.setProperty('--tc',b.icon?colorOf(b.color):'');body.closest('.bx-block')?.classList.toggle('themed',!!b.icon)};
+   const grid=el('div',null,'bx-icon-grid');grid.setAttribute('role','radiogroup');grid.setAttribute('aria-label','Ícono');
+   const pick=(key,node,label)=>{const x=el('button',null,'bx-icon-opt');x.type='button';x.setAttribute('role','radio');x.setAttribute('aria-checked',String(b.icon===key));x.title=label;x.append(node,el('span',label));
+     x.onclick=()=>{b.icon=key;for(const y of grid.children)y.setAttribute('aria-checked',String(y===x));label_.placeholder=key?ICONS[key].label:'Nombre de la etiqueta';paintSum()};return x};
+   grid.append(pick(null,el('span','∅','bx-theme-none'),'Sin ícono'));
+   for(const [k,v] of Object.entries(ICONS))grid.append(pick(k,icon(k,{size:22}),v.label));
+   const colors=el('div',null,'bx-colors');colors.setAttribute('role','radiogroup');colors.setAttribute('aria-label','Color');
+   for(const [k,[name,hex]] of Object.entries(COLORS)){const c=el('button',null,'bx-color');c.type='button';c.style.background=hex;c.title=name;c.setAttribute('aria-label',name);c.setAttribute('role','radio');c.setAttribute('aria-checked',String(b.color===k));
+     c.onclick=()=>{b.color=k;for(const y of colors.children)y.setAttribute('aria-checked',String(y===c));paintSum()};colors.append(c)}
+   const label_=input('text',b.label,'Nombre de la etiqueta',v=>{b.label=v;paintSum()},{maxLength:40,placeholder:b.icon?ICONS[b.icon].label:'Nombre de la etiqueta'});
+   d.append(sum,el('small','Ícono','bx-hint'),grid,el('small','Color','bx-hint'),colors,label_);
+   queueMicrotask(paintSum);
+   return d;
+ }
  function filePick(accept,label,work){
    const l=el('label',null,'bx-pick');const i=el('input');i.type='file';i.accept=accept;const s=el('span',label);l.append(i,s);
    i.onchange=async()=>{const f=i.files[0];if(!f)return;s.textContent='Subiendo '+f.name+'…';const job=work(f);pending.add(job);
-     try{await job;s.textContent='✓ '+f.name+' (tocá para cambiar)'}catch(e){s.textContent=label;message(e.message||'No se pudo subir el archivo.')}finally{pending.delete(job);i.value=''}};
+     try{await job;s.textContent='✓ '+f.name+' (tocá para cambiar)';refresh()}catch(e){s.textContent=label;message(e.message||'No se pudo subir el archivo.')}finally{pending.delete(job);i.value=''}};
    return l;
  }
 
@@ -323,13 +382,14 @@ export function blockEditor(ctx,initial){
  }
  function drop(src,list,index){
    let b=src.block;
-   if(src.fresh){if(count(tree)>=MAX_BLOCKS)return message('Se admiten hasta '+MAX_BLOCKS+' bloques por lección.');b=newBlock(src.fresh)}
+   if(src.fresh){if(count(tree)>=MAX_BLOCKS)return message('Se admiten hasta '+MAX_BLOCKS+' bloques por lección.');b=src.preset?themed(...src.preset):newBlock(src.fresh)}
    else{const r=locate(b);r.list.splice(r.index,1);if(r.list===list&&r.index<index)index--}
    list.splice(Math.max(0,Math.min(index,list.length)),0,b);
    paint();focusBlock(b);
  }
 
  paint();
+ if(localStorage.getItem('bx-split')==='1')setSplit(true,false);
  return {
    node:root,
    async value(){

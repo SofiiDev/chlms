@@ -555,8 +555,11 @@ async function content(ctx){
  const focus=examScreen===a.id&&a.kind==='exam'&&!isLocked(a.id);ctx.focus=focus;
 
  // Índice
- const index=el('aside',null,'outline');
- index.append(el('h3','Recorrido del curso'));
+ const index=el('aside',null,'outline');index.id='course-outline';
+ const outlineHead=el('div',null,'outline-head');
+ const collapse=el('button','«','outline-toggle');collapse.type='button';collapse.title='Contraer el recorrido para tener más espacio';
+ collapse.setAttribute('aria-label','Contraer el recorrido del curso');collapse.setAttribute('aria-expanded','true');
+ outlineHead.append(el('h3','Recorrido del curso'),collapse);index.append(outlineHead);
  if(!teacher){
    const visible=ordered.length,done=ordered.filter(x=>record.done.has(x.id)).length,pct=visible?Math.round(100*done/visible):0;
    const meter=el('div',null,'drill-meter');const fill=el('span');fill.style.width=pct+'%';meter.append(fill);
@@ -707,6 +710,37 @@ async function content(ctx){
    drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
  }
  const layout=el('div',null,'room');layout.append(index,viewer);
+ if(!window.matchMedia('(max-width:760px)').matches){
+   // Riel mínimo cuando el recorrido está contraído: dónde estoy, cómo sigo y los pasos de la unidad actual.
+   const rail=el('nav',null,'outline-rail');rail.setAttribute('aria-label','Recorrido del curso (contraído)');
+   const expand=el('button','»','outline-toggle');expand.type='button';expand.title='Mostrar el recorrido del curso';
+   expand.setAttribute('aria-label','Mostrar el recorrido del curso');expand.setAttribute('aria-expanded','false');expand.setAttribute('aria-controls','course-outline');
+   rail.append(expand,el('strong',(pos+1)+'/'+ordered.length,'rail-pos'));
+   if(!teacher){const done=ordered.filter(x=>record.done.has(x.id)).length;const pct=ordered.length?Math.round(100*done/ordered.length):0;
+     const m=el('div',null,'rail-meter');m.setAttribute('role','img');m.setAttribute('aria-label',pct+' % completado');const f=el('span');f.style.height=pct+'%';m.append(f);rail.append(m)}
+   const unit=st.units.find(u=>u.name===a.module);
+   if(unit){
+     rail.append(el('small','U'+((unit.name.match(/\d+/)||[st.units.indexOf(unit)+1])[0]),'rail-unit'));
+     const steps=el('div',null,'rail-steps');
+     for(const row of unit.items){
+       const locked=isLocked(row.id),b=btn(locked?'🔒':record.done.has(row.id)?'✓':symbols[row.kind],()=>open(row.id));b.className='rail-step'+(record.done.has(row.id)?' done':'');
+       b.title=row.title;b.setAttribute('aria-label',row.title+(locked?', bloqueada':record.done.has(row.id)?', completada':''));b.disabled=locked;
+       if(row.id===a.id)b.setAttribute('aria-current','step');
+       steps.append(b);
+     }
+     rail.append(steps);
+   }
+   const jump=(d,txt,label)=>{const t=ordered[pos+d];const b=btn(txt,()=>open(t.id));b.className='rail-jump';b.title=label+': '+t.title;b.setAttribute('aria-label',label+': '+t.title);b.disabled=isLocked(t.id);return b};
+   const moves=el('div',null,'rail-moves');
+   if(pos>0)moves.append(jump(-1,'↑','Anterior'));
+   if(pos<ordered.length-1)moves.append(jump(1,'↓','Siguiente'));
+   rail.append(moves);
+   index.append(rail);
+   const setCollapsed=on=>{layout.classList.toggle('collapsed',on);localStorage.setItem('outline-collapsed',on?'1':'');index.setAttribute('aria-label',on?'Recorrido del curso (contraído)':'Recorrido del curso')};
+   setCollapsed(localStorage.getItem('outline-collapsed')==='1');
+   collapse.onclick=()=>{setCollapsed(true);expand.focus()};
+   expand.onclick=()=>{setCollapsed(false);collapse.focus()};
+ }else collapse.remove();
  // Certificado: cuando todas las unidades están aprobadas.
  if(!teacher&&st.units.length&&st.units.every(u=>u.status==='approved')){
    const cert=preview?null:await existingCertificate(db,c.id,user.id);
