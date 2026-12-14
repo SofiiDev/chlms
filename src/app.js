@@ -23,6 +23,7 @@ let user,courseId,tab='Contenido',version=0;
 let previewSession=null,activeActivity=null,lastResult=null,reviewing=null,examScreen=null;
 // Edición docente en el panel principal: 'edit' (la actividad abierta) o {unit} (nueva actividad en esa unidad).
 let editing=null;
+let fitOutline=null;addEventListener('resize',()=>fitOutline?.());
 
 function changeCourse(id,asStudent=false){
  previewSession=asStudent?{completed:new Set(),scores:new Map(),answers:new Map(),posts:[],events:[]}:null;
@@ -762,6 +763,9 @@ async function content(ctx){
    drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
  }
  const layout=el('div',null,'room');layout.append(index,viewer);
+ // Un solo scroll: el recorrido acompaña la página solo si entra entero en la pantalla; si no, se desplaza con ella.
+ fitOutline=()=>index.classList.toggle('tall',index.offsetHeight>innerHeight-28);
+ new ResizeObserver(()=>fitOutline?.()).observe(index);
  if(!window.matchMedia('(max-width:760px)').matches){
    // Riel mínimo cuando el recorrido está contraído: dónde estoy, cómo sigo y los pasos de la unidad actual.
    const rail=el('nav',null,'outline-rail');rail.setAttribute('aria-label','Recorrido del curso (contraído)');

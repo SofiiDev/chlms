@@ -139,27 +139,29 @@ export function blockEditor(ctx,initial){
  const palette=el('div',null,'bx-palette');palette.setAttribute('role','toolbar');palette.setAttribute('aria-label','Bloques para agregar');
  const modeBtn=el('button','👁 Vista previa','bx-mode');modeBtn.type='button';
  const tip=el('p','Arrastrá un bloque (⠿) al lugar que quieras, también adentro de secciones, columnas y desplegables. Tocá un bloque de la barra para sumarlo al final.','bx-tip');
- let lastGroup='';
+ // Una fila por grupo: etiqueta a la izquierda y sus bloques al lado.
+ const groupRow=name=>{const g=el('div',null,'bx-pgroup'),chips=el('div',null,'bx-pchips');g.append(el('span',name,'bx-group'),chips);palette.append(g);return chips};
+ let lastGroup='',chips=null;
  for(const [t,m] of Object.entries(TYPES)){
-   if(m.group!==lastGroup){palette.append(el('span',m.group,'bx-group'));lastGroup=m.group}
+   if(m.group!==lastGroup){chips=groupRow(m.group);lastGroup=m.group}
    const b=el('button',null,'bx-chip');b.type='button';b.dataset.t=t;b.append(el('span',m.icon,'bx-chip-icon'),el('span',m.label));
    b.title='Agregar '+m.label.toLowerCase()+' (o arrastralo)';
    b.addEventListener('pointerdown',e=>startDrag(e,{fresh:t,label:m.icon+' '+m.label}));
    b.addEventListener('click',e=>{if(b.dataset.dragged){delete b.dataset.dragged;return}add(newBlock(t))});
-   palette.append(b);
+   chips.append(b);
  }
  const splitBtn=el('button','◧ Vista previa al costado','bx-mode bx-split-btn');splitBtn.type='button';splitBtn.setAttribute('aria-pressed','false');
  const aiBtn=el('button','✨ Escribir con IA','bx-mode bx-ai-btn');aiBtn.type='button';aiBtn.setAttribute('aria-expanded','false');
  const modes=el('div',null,'bx-modes');modes.append(aiBtn,splitBtn,modeBtn);
  // Secciones temáticas listas para usar (ícono y color ya elegidos, se pueden cambiar).
  const PRESETS=[['vocab','purple'],['tools','orange'],['files','blue'],['video','rose'],['task','teal'],['idea','amber']];
- palette.append(el('span','Temáticas','bx-group'));
+ chips=groupRow('Temáticas');
  for(const [k,color] of PRESETS){
    const b=el('button',null,'bx-chip bx-chip-theme');b.type='button';b.style.setProperty('--tc',colorOf(color));
    b.append(badge(k,color,16),el('span',ICONS[k].label));b.title='Agregar sección «'+ICONS[k].label+'» (o arrastrala)';
    b.addEventListener('pointerdown',e=>startDrag(e,{fresh:'section',preset:[k,color],label:ICONS[k].label}));
    b.addEventListener('click',()=>{if(b.dataset.dragged){delete b.dataset.dragged;return}add(themed(k,color))});
-   palette.append(b);
+   chips.append(b);
  }
  head.append(palette,modes);
  const canvas=el('div',null,'bx-canvas');
@@ -169,6 +171,9 @@ export function blockEditor(ctx,initial){
  const work=el('div',null,'bx-work');work.append(canvas,live);
  const aiPanel=el('section',null,'bx-ai');aiPanel.hidden=true;aiPanel.setAttribute('aria-label','Asistente de escritura con IA');
  root.append(aiPanel,head,tip,work);
+ // Los textos crecen con su contenido: sin barras de scroll dentro de cada bloque.
+ const autoGrow=CSS.supports?.('field-sizing','content')?null:t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};
+ if(autoGrow){root.addEventListener('input',e=>{if(e.target.matches('textarea'))autoGrow(e.target)});new MutationObserver(()=>root.querySelectorAll('textarea').forEach(autoGrow)).observe(root,{childList:true,subtree:true})}
  aiBtn.onclick=()=>{aiPanel.hidden=!aiPanel.hidden;aiBtn.setAttribute('aria-expanded',String(!aiPanel.hidden));if(!aiPanel.hidden){if(!aiPanel.childElementCount)buildAI();aiPanel.querySelector("textarea").focus();aiPanel.scrollIntoView({block:"nearest",behavior:"smooth"})}};
  new ResizeObserver(()=>root.style.setProperty('--bx-head',head.offsetHeight+'px')).observe(head);
  // Vista previa: firma las imágenes y archivos una sola vez y muestra videos y Drive livianos (sin recargar iframes).

@@ -5,7 +5,7 @@ header{box-shadow:0 1px 0 #183c3126}main{max-width:1250px;padding-top:32px}
 .course-hero h1{font-size:clamp(2.1rem,5vw,4rem);margin:12px 0 16px;max-width:21ch}.course-hero p{max-width:66ch;color:#d6e8db}.course-hero small{color:#d0f49a;letter-spacing:.09em;text-transform:uppercase;font-weight:700;font-size:.75rem}
 .tabs{border-bottom:1px solid #c9d7cf;padding-bottom:9px}.tabs button{border:none;background:transparent;font-weight:650}.tabs [aria-pressed=true]{background:#d8e8dc;color:#183c34}
 .room{margin:20px 0;display:grid;grid-template-columns:minmax(245px,30%) minmax(0,1fr);gap:20px;align-items:start}
-.outline,.reader{background:white;border:1px solid #d9e1da;border-radius:16px}.outline{padding:20px;position:sticky;top:14px;max-height:85vh;overflow:auto}.outline h3{margin-bottom:12px}.outline details{padding:9px 0;margin:8px 0 0;border-radius:0;border:none;border-top:1px solid #dfe8df}.outline summary{font-size:.9rem;padding:6px 0}
+.outline,.reader{background:white;border:1px solid #d9e1da;border-radius:16px}.outline{padding:20px;position:sticky;top:14px}.outline.tall{position:static}.outline h3{margin-bottom:12px}.outline details{padding:9px 0;margin:8px 0 0;border-radius:0;border:none;border-top:1px solid #dfe8df}.outline summary{font-size:.9rem;padding:6px 0}
 progress{display:block;width:100%;accent-color:#417955;height:10px;margin:8px 0}
 .step{display:flex;align-items:center;gap:9px;text-align:left;background:transparent;border:none;margin:3px 0;padding:9px;width:100%;font-size:.92rem}.step span:first-child{color:#446851;min-width:1em}.step[aria-current=step]{background:#e5f2da;color:#173f32;font-weight:700}
 .reader{padding:clamp(20px,3.5vw,44px);min-height:280px}.reader h2{margin:10px 0 22px;font-size:clamp(1.8rem,3vw,2.8rem)}.reader h2:focus{outline:0}.activity-body{max-width:70ch;line-height:1.8;margin-bottom:24px}.eyebrow{font-weight:650;color:#54725e}.reader video{width:100%;max-height:60vh;border-radius:10px;background:#122825;margin-bottom:18px}.lesson-nav{display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #dce5de;padding-top:18px;margin-top:28px}
@@ -795,7 +795,7 @@ input[type=radio],input[type=checkbox]{flex:none}
 .bx-suggest-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .bx-suggest-head strong{color:#3f2a7a}
 .bx-suggest-head small{color:#5b5670}
-.bx-suggest-view{background:#fbfaff;border-radius:8px;padding:6px 10px;max-height:420px;overflow:auto}
+.bx-suggest-view{background:#fbfaff;border-radius:8px;padding:6px 10px}
 .bx-suggest-bar{display:flex;flex-wrap:wrap;gap:8px}
 .bx-suggest-bar button{min-height:44px}
 
@@ -819,3 +819,29 @@ input[type=radio],input[type=checkbox]{flex:none}
 .bx-ai[hidden]{display:none}
 .unit-tools .step-move{opacity:.75}
 .outline .unit>summary[hidden]{display:none}
+
+/* Scroll único: textos que crecen solos y barra de bloques fija solo cuando entra en una o dos filas. */
+.bx-editor textarea{field-sizing:content;min-height:4.6em;overflow:hidden;resize:none}
+@container (max-width:819px){.bx-head{position:static}}
+
+/* Barra de bloques ordenada: acciones arriba y una fila por grupo. */
+.bx-palette{display:grid;gap:6px;align-content:start}
+.bx-pgroup{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:start;gap:8px}
+.bx-pgroup .bx-group{margin:0;padding-top:11px}
+.bx-pchips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+@container (max-width:819px){
+ .bx-head{flex-direction:column;align-items:stretch}
+ .bx-modes{order:-1;justify-content:flex-start;padding-bottom:8px;border-bottom:1px solid #e3ebe4}
+}
+@media(max-width:700px){
+ .bx-pgroup{grid-template-columns:1fr;gap:4px}
+ .bx-pgroup .bx-group{padding-top:4px}
+ .bx-pchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+ .bx-mode{align-self:auto}
+}
+textarea{field-sizing:content;min-height:4.6em}
+@media(max-width:700px){
+ .bx-palette{grid-template-columns:1fr}
+ .bx-pchips{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
+ .bx-modes{flex-wrap:nowrap}.bx-modes>.bx-mode{flex:1;justify-content:center;white-space:nowrap}
+}
