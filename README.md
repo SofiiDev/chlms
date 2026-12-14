@@ -46,7 +46,7 @@ En Agregar actividad → Ejercicio, el docente puede crear pares de conceptos, s
 
 La migración 005 agrega todo lo siguiente. Se configura desde el aula docente:
 
-- **Desbloqueo por unidades.** En ⚙ Configurar curso activá «Desbloquear las unidades a medida que se aprueban» y elegí la nota mínima. Una unidad se aprueba al completar todas sus actividades con un promedio igual o mayor a esa nota. Las tareas cuentan cuando están corregidas. Ahí también se ordenan las unidades.
+- **Desbloqueo por unidades.** En «⚙ Reglas de avance» activá «Desbloquear las unidades a medida que se aprueban» y elegí la nota mínima. Una unidad se aprueba al completar todas sus actividades con un promedio igual o mayor a esa nota. Las tareas cuentan cuando están corregidas. Las unidades se ordenan desde el recorrido del curso.
 - **Repaso al responder mal.** Los ejercicios, las autoevaluaciones y los exámenes ofrecen «Repasar» cuando hay errores. Por defecto llevan al material anterior de la unidad. En cada actividad el docente puede elegir otra lección.
 - **Tarjetas de estudio.** En Agregar actividad → Tarjetas de estudio, cada tarjeta tiene frente, reverso e imagen opcional. Los ejercicios de pares y las preguntas también aceptan imágenes. Se guardan en el bucket privado `course-images`.
 - **Tareas con entregable.** Toda tarea acepta un archivo de hasta 20 MB (PDF, Word, Excel, PowerPoint, imagen o ZIP), que se guarda en el bucket privado `submissions`. El comentario es opcional si se adjunta un archivo. El docente lo descarga desde Calificaciones.
@@ -92,7 +92,7 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
 
 ## Avance paso a paso y capturas en exámenes (migración 010)
 
-- **Avance paso a paso:** el alumnado no puede abrir una actividad hasta completar la anterior: marcar la lección, terminar el ejercicio, enviar la entrega o rendir el examen. Viene activado y se desactiva en «⚙ Configurar curso → Reglas de avance». Funciona sin la migración; la migración 010 hace falta solo para poder desactivarlo.
+- **Avance paso a paso:** el alumnado no puede abrir una actividad hasta completar la anterior: marcar la lección, terminar el ejercicio, enviar la entrega o rendir el examen. Viene activado y se desactiva en «⚙ Reglas de avance». Funciona sin la migración; la migración 010 hace falta solo para poder desactivarlo.
 - **Capturas de pantalla en exámenes:** con Imprimir pantalla se ocultan las preguntas, se reemplaza el portapapeles y se registra el incidente. Con Windows+Shift (Recortes) o Cmd+Shift (Mac) las preguntas se ocultan antes de la captura. La impresión sale en blanco. Ninguna página web puede impedir del todo una captura: en celulares no se puede detectar, y la marca de agua con el nombre del estudiante sirve como disuasión.
 
 ## Certificados, alertas, recordatorios y banco de preguntas (migraciones 011 a 015)

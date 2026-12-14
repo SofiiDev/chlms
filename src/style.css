@@ -845,3 +845,9 @@ textarea{field-sizing:content;min-height:4.6em}
  .bx-pchips{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
  .bx-modes{flex-wrap:nowrap}.bx-modes>.bx-mode{flex:1;justify-content:center;white-space:nowrap}
 }
+summary.fold-with-icon{display:flex;align-items:center;gap:10px}
+summary.fold-with-icon::before{content:'▸';color:#55665e;font-size:.85rem;transition:transform .15s}
+details[open]>summary.fold-with-icon::before{transform:rotate(90deg)}
+summary.fold-with-icon::-webkit-details-marker{display:none}
+summary.fold-with-icon{list-style:none}
+.fold-icon{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#e8f2ec;color:#1f6f5c;flex:none}

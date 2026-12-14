@@ -23,12 +23,17 @@ export const ICONS={
  time:{label:'Tiempo estimado',shapes:[C(12,12,9),P('M12 7v5l3.2 2')]},
  fact:{label:'Dato curioso',shapes:[P('M12 3l2 6.2 6.2 2-6.2 2L12 19.5l-2-6.3-6.2-2 6.2-2z'),P('M19 3.5v3M17.5 5h3')]}
 };
+// Íconos de interfaz (no aparecen en el selector de secciones temáticas).
+const UI={
+ course:{shapes:[R(3,4,18,16,2.5),P('M7 9h10M7 13h6'),P('M14.5 17.5l1.2-3.3 3.3-3.3 2.1 2.1-3.3 3.3z')]},
+ rules:{shapes:[P('M4 7h9M17 7h3M4 17h3M11 17h9'),C(15,7,2),C(9,17,2)]}
+};
 export const COLORS={teal:['Verde','#1f6f5c'],blue:['Azul','#2c67a6'],purple:['Violeta','#6a4bb0'],orange:['Naranja','#b0510e'],rose:['Rosa','#ac355d'],amber:['Mostaza','#865a00']};
 
 const NS='http://www.w3.org/2000/svg';
 /** Dibuja un ícono temático. */
 export function icon(key,{size=24,label}={}){
- const def=ICONS[key];const svg=document.createElementNS(NS,'svg');
+ const def=ICONS[key]||UI[key];const svg=document.createElementNS(NS,'svg');
  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width',size);svg.setAttribute('height',size);
  svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');
  svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
