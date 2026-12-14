@@ -4,6 +4,7 @@ import {el,upload,signed,message} from './ui.js';
 import {parseResource,resourceLinks} from './resources.js';
 import {ICONS,COLORS,icon,badge,colorOf} from './icons.js';
 import {askAI} from './ai.js';
+import {QUIZ,QUIZ_TYPES,toItem,served,answerField,isRight,rightText} from './questions.js';
 
 export const TYPES={
  h:{icon:'H',label:'Título',group:'Texto',make:()=>({text:'',level:2})},
@@ -19,12 +20,14 @@ export const TYPES={
  section:{icon:'▭',label:'Sección',group:'Estructura',box:true,make:()=>({title:'',kids:[[]],icon:null,color:'teal',label:''})},
  cols:{icon:'▥',label:'Columnas',group:'Estructura',box:true,make:()=>({kids:[[],[]]})},
  toggle:{icon:'▸',label:'Desplegable',group:'Estructura',box:true,make:()=>({title:'',kids:[[]],icon:null,color:'teal',label:''})},
- hr:{icon:'—',label:'Separador',group:'Estructura',make:()=>({})}
+ hr:{icon:'—',label:'Separador',group:'Estructura',make:()=>({})},
+ ...Object.fromEntries(Object.entries(QUIZ_TYPES).map(([k,v])=>[k,{...v,group:'Preguntas'}]))
 };
 const TONES={info:['💡','Para tener en cuenta'],tip:['✅','Consejo'],warn:['⚠️','Atención']};
 const MAX_DEPTH=3,MAX_BLOCKS=300;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const newBlock=t=>({id:uid(),t,...TYPES[t].make()});
+export const newQuiz=newBlock;
 /** Bloques que devuelve la IA → bloques del editor (solo tipos simples, con límites). */
 export function fromAI(raw){
  const out=[];
@@ -57,20 +60,25 @@ export function legacyBlocks(a){
 /** Texto plano de la lección (se guarda en «body» para búsquedas y avisos). */
 export function blocksText(list){
  const out=[];
- walk(list,b=>{const t=b.t==='list'?b.items.join('\n'):b.text??b.title??b.caption??b.label??'';if(t&&t.trim())out.push(t.trim())});
+ walk(list,b=>{const t=QUIZ.has(b.t)?b.prompt:b.t==='list'?b.items.join('\n'):b.text??b.title??b.caption??b.label??'';if(t&&t.trim())out.push(t.trim())});
  return out.join('\n\n').slice(0,20000);
 }
 /** Rutas de almacenamiento usadas por la lección. */
 export function blockPaths(list){
  const images=[],files=[];
- walk(list||[],b=>{if(b.t==='img'&&b.path)images.push(b.path);if(b.t==='file'&&b.path)files.push(b.path)});
+ walk(list||[],b=>{if(QUIZ.has(b.t)){if(b.image)images.push(b.image);for(const o of b.options||[])if(o.image)images.push(o.image)}if(b.t==='img'&&b.path)images.push(b.path);if(b.t==='file'&&b.path)files.push(b.path)});
  return {images,files};
 }
 /** Quita bloques vacíos y valida antes de guardar. */
-function clean(list){
+function clean(list,count={n:0}){
  const out=[];
  for(const b of list){
-   if(b.kids){b.kids=b.kids.map(clean);if(b.t!=='cols'&&!b.kids[0].length&&!b.title?.trim())continue;if(b.t==='cols'&&b.kids.every(k=>!k.length))continue;out.push(b);continue}
+   if(QUIZ.has(b.t)){
+     const blank=!b.prompt?.trim()&&!(b.options||[]).some(o=>o.text.trim()||o.image)&&!(b.text||'').trim();
+     if(blank)continue;
+     toItem(b,++count.n);out.push(b);continue;
+   }
+   if(b.kids){b.kids=b.kids.map(k=>clean(k,count));if(b.t!=='cols'&&!b.kids[0].length&&!b.title?.trim())continue;if(b.t==='cols'&&b.kids.every(k=>!k.length))continue;out.push(b);continue}
    if(b.t==='list'){b.items=b.items.map(s=>s.trim()).filter(Boolean);if(!b.items.length)continue}
    if(['h','p','note','quote'].includes(b.t)&&!b.text.trim())continue;
    if(b.t==='img'&&!b.path)continue;
@@ -108,6 +116,7 @@ export function renderBlocks(list,{images=new Map(),files=new Map(),video,drive}
      case 'note':{const [icon,label]=TONES[b.tone]||TONES.info,n=el('aside',null,'bx-note '+(b.tone||'info'));n.append(el('span',icon,'bx-note-icon'),box2(el('strong',label),rich(b.text)));return n}
      case 'quote':return rich(b.text,'blockquote','bx-quote');
      case 'hr':return el('hr','','bx-hr');
+     case 'q1':case 'qm':case 'qtf':case 'qimg':case 'qfill':return quizView(b,images);
      case 'img':{const f=el('figure',null,'bx-figure'),i=el('img');i.src=images.get(b.path)||'';i.alt=b.alt||'';i.loading='lazy';f.append(i);if(b.caption)f.append(el('figcaption',b.caption));return f}
      case 'yt':return video?video(b.vid):null;
      case 'drive':return drive?drive(b):driveViewer(b);
@@ -128,9 +137,31 @@ export function renderBlocks(list,{images=new Map(),files=new Map(),video,drive}
  return root;
 }
 const box2=(...n)=>{const d=el('div');d.append(...n);return d};
+/** Pregunta de repaso dentro de una lección: se comprueba al instante y no cuenta para la nota. */
+function quizView(b,images){
+ let item;try{item=toItem(b)}catch{return null}
+ const card=el('section',null,'bx-quiz');card.setAttribute('aria-label','Pregunta de repaso');
+ const head=el('div',null,'bx-quiz-head');head.append(el('span',QUIZ_TYPES[b.t].icon,'bx-quiz-icon'),el('small','Pregunta de repaso · '+QUIZ_TYPES[b.t].label));
+ const prompt=rich(item.prompt,'p','bx-quiz-prompt');
+ const out=el('div',null,'bx-quiz-result');out.setAttribute('aria-live','polite');
+ const field=answerField(served(item),{images,onChange:()=>{out.replaceChildren();card.classList.remove('ok','review')}});
+ const check=el('button','Comprobar','primary');check.type='button';
+ check.onclick=()=>{
+   const r=field.get();
+   if(r==null){out.replaceChildren(el('p','Elegí o escribí una respuesta primero.','muted'));return}
+   const ok=isRight(item,r);card.classList.toggle('ok',ok);card.classList.toggle('review',!ok);
+   out.replaceChildren(el('strong',ok?'✓ ¡Correcto!':'✗ Todavía no.'));
+   if(!ok)out.append(el('p','Respuesta correcta: '+rightText(item)));
+   if(item.explanation)out.append(rich(item.explanation));
+ };
+ card.append(head,prompt,field.node,check,out);
+ return card;
+}
+
 
 // ---------- Editor ----------
-export function blockEditor(ctx,initial){
+export function blockEditor(ctx,initial,{only,kinds}={}){
+ const questionsOnly=only==='quiz';
  let tree=structuredClone(initial||[]);
  const pending=new Set(),previewUrls=new Map();
  const lists=new WeakMap(),blocks=new WeakMap();
@@ -143,6 +174,7 @@ export function blockEditor(ctx,initial){
  const groupRow=name=>{const g=el('div',null,'bx-pgroup'),chips=el('div',null,'bx-pchips');g.append(el('span',name,'bx-group'),chips);palette.append(g);return chips};
  let lastGroup='',chips=null;
  for(const [t,m] of Object.entries(TYPES)){
+   if(questionsOnly&&(m.group!=='Preguntas'||(kinds&&!kinds.includes(t))))continue;
    if(m.group!==lastGroup){chips=groupRow(m.group);lastGroup=m.group}
    const b=el('button',null,'bx-chip');b.type='button';b.dataset.t=t;b.append(el('span',m.icon,'bx-chip-icon'),el('span',m.label));
    b.title='Agregar '+m.label.toLowerCase()+' (o arrastralo)';
@@ -152,11 +184,12 @@ export function blockEditor(ctx,initial){
  }
  const splitBtn=el('button','◧ Vista previa al costado','bx-mode bx-split-btn');splitBtn.type='button';splitBtn.setAttribute('aria-pressed','false');
  const aiBtn=el('button','✨ Escribir con IA','bx-mode bx-ai-btn');aiBtn.type='button';aiBtn.setAttribute('aria-expanded','false');
- const modes=el('div',null,'bx-modes');modes.append(aiBtn,splitBtn,modeBtn);
+ const modes=el('div',null,'bx-modes');modes.append(aiBtn,splitBtn,modeBtn);aiBtn.hidden=questionsOnly;
+ if(questionsOnly){tip.textContent='Tocá un tipo de pregunta para agregarla al final. Arrastrá (⠿) para cambiar el orden.'}
  // Secciones temáticas listas para usar (ícono y color ya elegidos, se pueden cambiar).
  const PRESETS=[['vocab','purple'],['tools','orange'],['files','blue'],['video','rose'],['task','teal'],['idea','amber']];
- chips=groupRow('Temáticas');
- for(const [k,color] of PRESETS){
+ if(!questionsOnly)chips=groupRow('Temáticas');
+ for(const [k,color] of questionsOnly?[]:PRESETS){
    const b=el('button',null,'bx-chip bx-chip-theme');b.type='button';b.style.setProperty('--tc',colorOf(color));
    b.append(badge(k,color,16),el('span',ICONS[k].label));b.title='Agregar sección «'+ICONS[k].label+'» (o arrastrala)';
    b.addEventListener('pointerdown',e=>startDrag(e,{fresh:'section',preset:[k,color],label:ICONS[k].label}));
@@ -220,7 +253,7 @@ export function blockEditor(ctx,initial){
  }
  function drawList(list,depth){
    const n=el('div',null,'bx-list');lists.set(n,list);n.dataset.depth=depth;
-   if(!list.length)n.append(el('div',depth?'Soltá bloques acá':'La lección está vacía. Arrastrá o tocá un bloque de la barra para empezar.','bx-empty'));
+   if(!list.length)n.append(el('div',depth?'Soltá bloques acá':(questionsOnly?'Todavía no hay preguntas. Tocá un tipo de pregunta de la barra para empezar.':'La lección está vacía. Arrastrá o tocá un bloque de la barra para empezar.'),'bx-empty'));
    for(const b of list)n.append(drawBlock(b,list,depth));
    return n;
  }
@@ -320,6 +353,7 @@ export function blockEditor(ctx,initial){
      }
      case 'link':body.append(input('url',b.url,'Dirección (https://…)',v=>b.url=v,{placeholder:'https://…'}),input('text',b.label,'Texto del enlace (opcional)',v=>b.label=v,{maxLength:200}));break;
      case 'hr':body.append(el('hr'));break;
+     case 'q1':case 'qm':case 'qtf':case 'qimg':case 'qfill':quizEditor(b,body);break;
      case 'section':case 'toggle':
        body.append(themePicker(b,body));
        {const fillBtn=el('button','✨ Completar esta sección con IA','bx-ai-fill');fillBtn.type='button';fillBtn.onclick=()=>aiSection(b,body,fillBtn);body.append(fillBtn)}
@@ -430,6 +464,62 @@ export function blockEditor(ctx,initial){
    queueMicrotask(paintSum);
    return d;
  }
+ // ---------- Preguntas ----------
+ async function imageUrl(p){let url=previewUrls.get(p);if(!url){url=(await signed(ctx.db,'course-images',[p]).catch(()=>new Map())).get(p);if(url)previewUrls.set(p,url)}return url}
+ function imageSlot(get,set,label){
+   const wrap=el('div',null,'bx-qimage');
+   const show=async()=>{
+     wrap.replaceChildren();const p=get();
+     if(p){const i=el('img');i.alt='';wrap.append(i);imageUrl(p).then(u=>{i.src=u||''});
+       const rm=el('button','Quitar imagen','link-button');rm.type='button';rm.onclick=()=>{set(null);show();refresh()};wrap.append(rm)}
+     wrap.append(filePick('image/png,image/jpeg,image/webp,image/gif',p?'Cambiar imagen':label,async f=>{set(await upload(ctx.db,'course-images',ctx.course.id,f,5));show()}));
+   };
+   show();return wrap;
+ }
+ function quizEditor(b,body){
+   body.append(input('textarea',b.prompt,'Enunciado de la pregunta',v=>b.prompt=v,{maxLength:2000,cls:'bx-qprompt'}),
+     imageSlot(()=>b.image,p=>b.image=p,'🖼 Imagen para la pregunta (opcional)'));
+   const multi=()=>b.t==='qm'||(b.t==='qimg'&&b.multi);
+   if(b.t==='qtf'){
+     const seg=el('div',null,'bx-qtf');seg.setAttribute('role','group');seg.setAttribute('aria-label','Respuesta correcta');
+     const draw=()=>{seg.replaceChildren(el('span','La respuesta correcta es:','bx-field-label'));
+       for(const [v,t] of [[true,'Verdadero'],[false,'Falso']]){const x=el('button',(b.answer===v?'✓ ':'')+t,'bx-qtf-btn');x.type='button';x.setAttribute('aria-pressed',String(b.answer===v));x.onclick=()=>{b.answer=v;draw();refresh()};seg.append(x)}};
+     draw();body.append(seg);
+   }else if(b.t==='qfill'){
+     const count=el('small',null,'bx-qcount');
+     const upd=()=>{const n=(b.text.match(/\[[^\]]*\]/g)||[]).length;count.textContent=n?'✓ '+n+(n===1?' hueco':' huecos')+' para completar':'Todavía no hay huecos: poné la respuesta entre corchetes.';count.classList.toggle('ok',n>0)};
+     body.append(el('small','Escribí la frase y poné cada respuesta entre corchetes. Si vale más de una forma, separalas con /. No importan mayúsculas ni tildes. Ej.: «El agua hierve a [100] grados» o «La capital de Francia es [París / Paris]».','bx-hint'),
+       input('textarea',b.text,'Frase con huecos',v=>{b.text=v;upd()},{maxLength:2000}),count);upd();
+   }else{
+     if(b.t==='qimg'){
+       const l=el('label',null,'bx-check');const c=el('input');c.type='checkbox';c.checked=!!b.multi;
+       c.onchange=()=>{b.multi=c.checked;if(!b.multi)b.correct=b.correct.slice(0,1);if(!b.multi&&!b.correct.length)b.correct=[0];paintOpts();refresh()};
+       l.append(c,el('span','Puede haber más de una imagen correcta'));body.append(l);
+     }
+     const list=el('div',null,'bx-qopts'+(b.t==='qimg'?' tiles':''));list.setAttribute('role','group');list.setAttribute('aria-label','Opciones');
+     function paintOpts(){
+       list.replaceChildren();
+       b.options.forEach((o,i)=>{
+         const row=el('div',null,'bx-qopt'),mark=el('input');
+         mark.type=multi()?'checkbox':'radio';mark.name='c-'+b.id;mark.checked=b.correct.includes(i);
+         mark.onchange=()=>{b.correct=multi()?(mark.checked?[...new Set([...b.correct,i])]:b.correct.filter(x=>x!==i)):[i];paintOpts();refresh()};
+         const lab=el('label',null,'bx-qcorrect');lab.append(mark,el('span',mark.checked?'Correcta':'Marcar correcta'));
+         row.classList.toggle('is-correct',mark.checked);row.append(lab);
+         if(b.t==='qimg')row.append(imageSlot(()=>o.image,p=>o.image=p,'Elegir imagen'));
+         row.append(input('text',o.text,b.t==='qimg'?'Texto debajo de la imagen (opcional)':'Opción '+String.fromCharCode(65+i),v=>o.text=v,{maxLength:500}));
+         if(b.options.length>2){const rm=el('button','✕','bx-tool bx-del');rm.type='button';rm.title=rm.ariaLabel='Quitar opción '+(i+1);
+           rm.onclick=()=>{b.options.splice(i,1);b.correct=b.correct.filter(x=>x!==i).map(x=>x>i?x-1:x);if(!multi()&&!b.correct.length)b.correct=[0];paintOpts();refresh()};row.append(rm)}
+         list.append(row);
+       });
+     }
+     paintOpts();
+     const more=el('button','＋ Agregar opción','bx-qmore');more.type='button';
+     more.onclick=()=>{if(b.options.length>=8)return message('Se admiten hasta 8 opciones.');b.options.push({text:'',image:null});paintOpts();list.querySelector('.bx-qopt:last-child input[type=text]')?.focus()};
+     body.append(el('span',multi()?'Opciones · marcá todas las correctas':'Opciones · marcá la correcta','bx-field-label'),list,more);
+   }
+   body.append(input('textarea',b.explanation,'Explicación al corregir (opcional): por qué esa es la respuesta',v=>b.explanation=v,{maxLength:2000}));
+ }
+
  function filePick(accept,label,work){
    const l=el('label',null,'bx-pick');const i=el('input');i.type='file';i.accept=accept;const s=el('span',label);l.append(i,s);
    i.onchange=async()=>{const f=i.files[0];if(!f)return;s.textContent='Subiendo '+f.name+'…';const job=work(f);pending.add(job);
@@ -499,7 +589,8 @@ export function blockEditor(ctx,initial){
    async value(){
      if(pending.size){message('Esperando que terminen de subir los archivos…');await Promise.all(pending)}
      const out=clean(structuredClone(tree));
-     if(!out.length)throw Error('La lección no tiene contenido: agregá al menos un bloque.');
+     if(!out.length)throw Error(questionsOnly?'Agregá al menos una pregunta.':'La lección no tiene contenido: agregá al menos un bloque.');
+     if(questionsOnly&&out.length>30)throw Error('Se admiten hasta 30 preguntas.');
      return out;
    }
  };

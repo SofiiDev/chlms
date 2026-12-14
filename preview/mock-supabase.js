@@ -122,15 +122,27 @@ class Query{
  }
 }
 
+// Igual que split_items (migración 018): el ítem servido no lleva la respuesta.
+const mockPrompt=({type,prompt,options,image,option_images,segments})=>Object.fromEntries(Object.entries({type:type==='single'?undefined:type,prompt,options,image,option_images,segments}).filter(([,v])=>v!=null));
+const mockKey=({type,correct,answers,explanation})=>type==='fill'?{answers,explanation}:{correct:type==='multi'?[...correct].sort((x,y)=>x-y):correct,explanation};
+const mockNorm=s=>String(s??'').trim().replace(/\s+/g,' ').toLowerCase().replace(/[áéíóúüàèìòùâêîôûäëïö]/g,c=>'aeiouuaeiouaeiouaeio'['áéíóúüàèìòùâêîôûäëïö'.indexOf(c)]);
+function mockGrade(q,k,r){
+ if(r==null||(Array.isArray(r)&&!r.length))return [false,'(sin responder)'];
+ const t=q.type||'single',name=i=>q.options[i]||('Imagen '+(i+1));
+ if(t==='fill')return [k.answers.every((ok,i)=>ok.map(mockNorm).includes(mockNorm(r[i]))),r.map(x=>x||'—').join(' / ')];
+ if(t==='multi'){const p=[...new Set(r)].sort((x,y)=>x-y);return [JSON.stringify(p)===JSON.stringify(k.correct),p.map(name).join(' + ')]}
+ return [r===k.correct,name(r)];
+}
 const rpc={
+ evaluate_answers({aid,answers,display_name}){return rpc.evaluate_test({aid,responses:answers,display_name})},
  publish_test({cid,unit_name,heading,instructions,mode,items}){
    if(!teaches(cid))return fail('Permiso inválido');
    const id=crypto.randomUUID();
-   const prompts=items.map(({prompt,options,image})=>({prompt,options,...(image?{image}:{})}));
+   const prompts=items.map(mockPrompt);
    const position=Math.max(-1,...data.activities.filter(a=>a.course_id===cid&&a.module===unit_name).map(a=>a.position??0))+1;
    data.activities.push({...defaults.activities(),id,course_id:cid,module:unit_name,title:heading,body:instructions,kind:mode,questions:mode==='exam'?null:prompts,question_count:prompts.length,position});
    if(mode==='exam')data.exam_items[id]=prompts;
-   data.answer_keys[id]=items.map(({correct,explanation})=>({correct,explanation}));
+   data.answer_keys[id]=items.map(mockKey);
    return ok(id);
  },
  publish_drill(args){const r=rpc.publish_test({...args,mode:'exercise'});data.activities.find(a=>a.id===r.data).exercise_mode=args.style;return r},
@@ -145,15 +157,17 @@ const rpc={
      if(att.deadline&&Date.now()>Date.parse(att.deadline)+90000)return fail('El tiempo del examen terminó');
      if(att.picks){prompts=att.picks.map(i=>prompts[i]);keys=att.picks.map(i=>keys[i])}
    }
-   if(responses.length!==keys.length)return fail('Respondé todas las preguntas');
-   const feedback=keys.map((k,i)=>({ok:responses[i]===k.correct,text:k.explanation}));
+   responses=responses.map(r=>r===-1?null:r);
+   if(responses.length!==keys.length||(a.kind!=='exam'&&responses.some(r=>r==null)))return fail('Respondé todas las preguntas');
+   const graded=keys.map((k,i)=>mockGrade(prompts[i],k,responses[i]));
+   const feedback=keys.map((k,i)=>({ok:graded[i][0],text:k.explanation}));
    const score=Math.round(100*feedback.filter(f=>f.ok).length/keys.length);
    if(!teaches(a.course_id)){
      if(a.kind==='exam'){
        att.submitted_at=now();att.score=score;
        const n=att.attempt_no,hits=feedback.filter(f=>f.ok).length;
        const note=(n>1?'Recuperatorio '+(n-1)+': ':'')+hits+' de '+keys.length+' respuestas correctas.'+(att.incidents?' Incidentes registrados: '+att.incidents+'.':'')+(n>1?' Se conserva la mejor nota.':'');
-       const answer=responses.map((r,i)=>(i+1)+'. '+prompts[i].prompt.slice(0,120)+' → '+(r<0?'(sin responder)':prompts[i].options[r])).join(String.fromCharCode(10));
+       const answer=responses.map((r,i)=>(i+1)+'. '+prompts[i].prompt.slice(0,120)+' → '+graded[i][1]).join(String.fromCharCode(10));
        const old=data.submissions.find(s=>s.activity_id===aid&&s.student_id===uid());
        if(old){Object.assign(old,{answer,feedback:note,submitted_at:now(),grade:Math.max(old.grade??0,score)})}
        else{const sub={...defaults.submissions(),activity_id:aid,student_name:display_name,answer,grade:score,feedback:note};data.submissions.push(sub);onSubmission(sub,null)}
@@ -199,9 +213,9 @@ const rpc={
  },
  update_test({aid,items,style}){
    const a=data.activities.find(x=>x.id===aid);if(!teaches(a.course_id))return fail('Permiso inválido');
-   const prompts=items.map(({prompt,options,image})=>({prompt,options,...(image?{image}:{})}));
+   const prompts=items.map(mockPrompt);
    if(a.kind==='exam')data.exam_items[aid]=prompts;else{a.questions=prompts;if(style)a.exercise_mode=style}
-   a.question_count=prompts.length;data.answer_keys[aid]=items.map(({correct,explanation})=>({correct,explanation}));save();return ok(null);
+   a.question_count=prompts.length;data.answer_keys[aid]=items.map(mockKey);save();return ok(null);
  },
  reset_exam({aid,sid}){
    const f=r=>!(r.activity_id===aid&&r.student_id===sid);

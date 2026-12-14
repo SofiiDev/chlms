@@ -11,6 +11,7 @@ import {youtubePlayer,filePlayer,watched} from './player.js';
 import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
 import {icon} from './icons.js';
+import {answerField,questionPaths,evaluate} from './questions.js';
 import {renderBlocks,blockPaths,driveViewer,readInline} from './blocks.js';
 import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
 const certCode=new URLSearchParams(location.search).get('cert');
@@ -306,16 +307,8 @@ function attempt(ctx,a,saved,images,review){
  }
  const questions=a.questions||[];
  const fields=exam&&!teacher?[field('student_name','Tu nombre','text',localStorage.getItem('campus-name')||'',{maxLength:100})]:[];
- for(const [i,q] of questions.entries()){
-   const group=el('fieldset');group.append(el('legend',(i+1)+'. '+q.prompt));
-   const pic=images.get(q.image);if(pic){const img=el('img',null,'question-image');img.src=pic;img.alt='';group.append(img)}
-   q.options.forEach((option,index)=>{
-     const label=el('label',null,'option'),input=el('input');
-     input.type='radio';input.name='q'+i;input.value=index;input.required=true;
-     label.append(input,document.createTextNode(option));group.append(label);
-   });
-   fields.push(group);
- }
+ const answerers=questions.map((q,i)=>answerField(q,{images,legend:(i+1)+'. '+q.prompt}));
+ fields.push(...answerers.map(x=>x.node));
  const result=box();result.setAttribute('aria-live','polite');
  const show=r=>{
    const pass=course.passing_score??60;
@@ -331,7 +324,10 @@ function attempt(ctx,a,saved,images,review){
  if(lastResult?.id===a.id)show(lastResult.result);
  const f=form('',fields,exam?'Entregar examen':'Comprobar respuestas',async v=>{
    if(v.student_name)localStorage.setItem('campus-name',v.student_name);
-   const r=await read(db.rpc('evaluate_test',{aid:a.id,responses:questions.map((_,i)=>Number(v['q'+i])),display_name:v.student_name||'Práctica'}));
+   const responses=answerers.map(x=>x.get());
+   const missing=responses.findIndex(x=>x==null);
+   if(missing>=0){answerers[missing].node.scrollIntoView({block:'center',behavior:'smooth'});throw Error('Falta responder la pregunta '+(missing+1)+'.')}
+   const r=await evaluate(db,a.id,responses,v.student_name||'Práctica');
    lastResult={id:a.id,result:r};
    if(preview){
      preview.completed.add(a.id);preview.scores.set(a.id,Math.max(r.score,preview.scores.get(a.id)??0));
@@ -675,7 +671,7 @@ async function content(ctx){
    if(a.blocks?.length)viewer.append(lessonSlot);else if(a.body)viewer.append(el('p',a.body,'activity-body'));
    if(a.due_at&&a.kind!=='exam')viewer.append(countdown(a.due_at,a.kind==='assignment'?'Entrega':'Cierre'));
    if(teacher&&a.available_at)viewer.append(el('small','🕒 Se publica para el alumnado el '+dateTime(a.available_at),'due-chip'));
-   const imagePaths=[...(a.questions||[]).map(q=>q.image),...(a.cards||[]).map(x=>x.image)];
+   const imagePaths=[...questionPaths(a.questions),...(a.cards||[]).map(x=>x.image)];
    const [images,files,material]=await Promise.all([signed(db,'course-images',imagePaths),signed(db,'submissions',answers.filter(s=>s.activity_id===a.id).map(s=>s.file_path)),
      signed(db,'course-files',[...(a.attachments||[]).filter(x=>x.type==='file').map(x=>x.path),...blockPaths(a.blocks).files])]);
    const blockImages=a.blocks?.length?await signed(db,'course-images',blockPaths(a.blocks).images):new Map();

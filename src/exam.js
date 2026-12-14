@@ -1,7 +1,8 @@
 // Examen protegido: preguntas que llegan al comenzar, temporizador con hora del servidor,
 // orden aleatorio por estudiante, registro de salidas de pestaña y entrega automática.
 // ctx = {db, user, course, teacher, preview}
-import {el,box,card,read,dateTime,relative,message} from './ui.js';
+import {el,box,card,read,dateTime,relative,message,signed} from './ui.js';
+import {answerField,questionPaths,evaluate} from './questions.js';
 
 // Aleatorio con semilla: el mismo estudiante ve siempre el mismo orden (aunque recargue).
 function seeded(text){let h=1779033703^text.length;for(const c of text){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}
@@ -50,16 +51,17 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
    try{
      if(a.require_fullscreen&&!teacher)await document.documentElement.requestFullscreen?.().catch(()=>{});
      const session=await read(db.rpc('start_exam',{aid:a.id}));
-     run(session);
+     const images=await signed(db,'course-images',questionPaths(session.items)).catch(()=>new Map());
+     run(session,images);
    }catch(e){start.disabled=false;message(e.message||'No se pudo comenzar el examen.')}
  };
 
- function run(session){
+ function run(session,images=new Map()){
    const items=session.items||[],n=items.length,serverNow=parseTime(session.server_now),offset=Number.isFinite(serverNow)?serverNow-Date.now():0;
    const parsed=parseTime(session.deadline),deadline=Number.isFinite(parsed)?parsed:null;
    // Cada intento (examen o recuperatorio) tiene su propio orden de preguntas y de opciones.
    const attemptNo=session.preview?wanted:(session.attempt_no||1);
-   const plan=k=>{const r=seeded(user.id+':'+a.id+':'+k),q=order(n,r,a.shuffle_items||k>1);return {q,o:items.map(x=>order(x.options.length,r,a.shuffle_items||k>1))}};
+   const plan=k=>{const r=seeded(user.id+':'+a.id+':'+k),q=order(n,r,a.shuffle_items||k>1);return {q,o:items.map(x=>order((x.options||[]).length,r,a.shuffle_items||k>1))}};
    const differ=(x,y)=>x.length<2||x.some((v,i)=>v!==y[i]);
    const rot=x=>x.length<2?x:[...x.slice(1),x[0]];
    let {q:qOrder,o:oOrder}=plan(attemptNo);
@@ -96,24 +98,20 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
      nav.querySelectorAll('a').forEach((x,k)=>x.classList.toggle('answered',answers[qOrder[k]]!=null));
    }
    qOrder.forEach((qi,k)=>{
-     const q=items[qi],set=el('fieldset',null,'exam-q');set.id='q-'+a.id+'-'+k;
-     set.append(el('legend',(k+1)+'. '+q.prompt));
+     const q=items[qi];
+     const field=answerField(q,{images,order:oOrder[qi],value:answers[qi]??null,legend:(k+1)+'. '+q.prompt,
+       onChange:v=>{if(v==null)delete answers[qi];else answers[qi]=v;localStorage.setItem(store,JSON.stringify(answers));paintProgress()}});
+     const set=field.node;set.classList.add('exam-q');set.id='q-'+a.id+'-'+k;
      const link=el('a',String(k+1));link.href='#'+set.id;nav.append(link);
-     for(const oi of oOrder[qi]){
-       const label=el('label',null,'option'),input=el('input');
-       input.type='radio';input.name='x'+qi;input.value=oi;input.checked=answers[qi]===oi;
-       input.onchange=()=>{answers[qi]=oi;localStorage.setItem(store,JSON.stringify(answers));paintProgress()};
-       label.append(input,document.createTextNode(q.options[oi]));set.append(label);
-     }
      sheet.append(set);
    });
    paintProgress();
 
    async function send(reason){
      if(sent)return;sent=true;submit.disabled=true;
-     const responses=items.map((_,qi)=>answers[qi]??-1);
+     const responses=items.map((_,qi)=>answers[qi]??null);
      try{
-       const r=await read(db.rpc('evaluate_test',{aid:a.id,responses,display_name:localStorage.getItem('campus-name')||user.email||'Estudiante'}));
+       const r=await evaluate(db,a.id,responses,localStorage.getItem('campus-name')||user.email||'Estudiante');
        stop.abort();localStorage.removeItem(store);document.body.classList.remove('exam-mode');
        if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
        if(reason)message(reason);

@@ -145,6 +145,22 @@ Consumo: `select action,count(*),sum(input_tokens),sum(output_tokens) from ai_re
 
 En la vista previa (`preview/`) el asistente responde con textos de ejemplo, sin llamar a Claude.
 
+## Tipos de pregunta (migración 018)
+
+En el editor de bloques hay un grupo **Preguntas** con cinco componentes:
+
+- **Opción única** (una respuesta correcta) y **Opción múltiple** (hay que marcar exactamente todas las correctas).
+- **Verdadero o falso**.
+- **Elegir la imagen**: cada opción es una imagen (con texto opcional debajo); puede tener una o varias correctas.
+- **Completar la frase**: se escribe la frase con las respuestas entre corchetes, por ejemplo `La capital de Francia es [París / Paris].` (la barra separa formas aceptadas). Al corregir no importan mayúsculas, espacios de más ni tildes; la ñ sí cuenta.
+
+Todas admiten una imagen en el enunciado y una explicación que se muestra al corregir.
+
+- **En una lección** son preguntas de repaso: el alumnado toca «Comprobar», ve si acertó y la explicación. No cuentan para la nota.
+- **En autoevaluaciones y exámenes**, las preguntas se arman con el mismo editor (solo con el grupo Preguntas). Las respuestas correctas se guardan aparte y se corrige en el servidor. El ejercicio guiado admite opción única y verdadero o falso.
+
+Antes de usarlas, corré `supabase/migrations/018_question_types.sql`. La migración agrega `evaluate_answers` y amplía `split_items`. `evaluate_test` sigue funcionando para lo ya publicado. Sin la migración solo se guardan preguntas de opción única.
+
 ## Edición del curso desde el recorrido (docente)
 
 Todo se edita desde el panel «Recorrido del curso»:

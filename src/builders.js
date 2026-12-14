@@ -4,7 +4,8 @@ import {el,box,card,fold,btn,field,form,read,localInput,toIso,upload,signed,file
 import {parseResource,resourceLinks} from './resources.js';
 import {drillNames,shuffle} from './drills.js';
 import {readable,unitOrder} from './progress.js';
-import {blockEditor,legacyBlocks,blocksText} from './blocks.js';
+import {blockEditor,legacyBlocks,blocksText,newQuiz} from './blocks.js';
+import {QUIZ,toItem,fromItem} from './questions.js';
 
 export const labels={lesson:'Lección',assignment:'Tarea',video:'Video',resource:'Material de Drive',exam:'Examen',practice:'Autoevaluación',exercise:'Ejercicio',cards:'Tarjetas'};
 export const symbols={lesson:'▤',assignment:'✎',video:'▷',resource:'▧',exam:'▦',practice:'◉',exercise:'◇',cards:'❏'};
@@ -133,48 +134,25 @@ const imageOf=(ctx,file)=>file?.size?upload(ctx.db,'course-images',ctx.course.id
 /** Preguntas con respuesta correcta, solo docente. */
 const loadItems=(ctx,a)=>read(ctx.db.rpc('test_items',{aid:a.id})).then(x=>x||[]);
 
-function questionCard(i,q={}){
- const c=card(el('h3','Pregunta '+(i+1)),field('prompt'+i,'Enunciado','text',q.prompt||''),
-   field('image'+i,q.image?'Reemplazar imagen':'Imagen (opcional)','file','',{accept:imageTypes}),
-   field('options'+i,'Opciones (una por línea)','textarea',(q.options||[]).join('\n')),
-   field('correct'+i,'Número de la opción correcta','number',q.correct!=null?q.correct+1:1,{min:1,max:8}),
-   field('explanation'+i,'Explicación para la devolución','textarea',q.explanation||'',{required:false}));
- if(q.image){const keep=el('input');keep.type='hidden';keep.name='keepimg'+i;keep.value=q.image;c.append(keep,field('dropimg'+i,'Quitar imagen','checkbox',false))}
- const remove=el('button','Quitar pregunta','link-button danger');remove.type='button';
- remove.onclick=()=>{c.hidden=true;c.querySelectorAll('input,textarea').forEach(x=>{x.required=false;x.disabled=true})};
- c.append(remove);
- return c;
-}
-async function questionsFrom(ctx,v,count){
- const items=[];
- for(let i=0;i<count;i++){
-   if(v['prompt'+i]==null)continue; // pregunta quitada
-   const options=(v['options'+i]||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean),correct=Number(v['correct'+i])-1;
-   if(options.length<2||options.length>8||correct<0||correct>=options.length)throw Error('Revisá las opciones de la pregunta '+(items.length+1)+'. Se admiten entre 2 y 8.');
-   const image=(await imageOf(ctx,v['image'+i]))||(v['dropimg'+i]?null:v['keepimg'+i]||null);
-   items.push({prompt:v['prompt'+i],options,correct,explanation:v['explanation'+i]||'',...(image?{image}:{})});
- }
- if(!items.length)throw Error('Dejá al menos una pregunta.');
- return items;
-}
-
-/** Nueva evaluación (con datos) o edición de sus preguntas (a). */
+/** Nueva evaluación (con datos) o edición de sus preguntas (a): se arman con el editor de bloques, solo preguntas. */
 export function testBuilder(ctx,mode,a){
- const group=box();let count=0;
- const add=q=>{if(count>=30)return;group.append(questionCard(count++,q))};
- const more=btn('Agregar pregunta',()=>add());
+ const slot=box();let editor=null;
+ // El ejercicio guiado (una pregunta por paso) solo admite opción única y verdadero o falso.
+ const kinds=mode==='exercise'?['q1','qtf']:null;
+ const make=initial=>{editor=blockEditor(ctx,initial,{only:'quiz',kinds});slot.replaceChildren(editor.node)};
+ const items=async()=>{if(!editor)throw Error('Esperá a que carguen las preguntas.');return (await editor.value()).filter(b=>QUIZ.has(b.t)).map((b,i)=>toItem(b,i+1))};
+ const save=(rpc,args)=>read(ctx.db.rpc(rpc,args)).catch(e=>{if(args.items.some(q=>q.type!=='single'||q.option_images))throw Error(e.message+' · Si todavía no corriste la migración 018_question_types.sql en Supabase, corréla primero: sin ella solo se guardan preguntas de opción única.');throw e});
  if(a){
-   const f=form('',[el('p','Los cambios se aplican a quienes rindan desde ahora. Las notas ya registradas no se recalculan.','muted'),group,more],'Guardar preguntas',async v=>{
-     await read(ctx.db.rpc('update_test',{aid:a.id,items:await questionsFrom(ctx,v,count)}));message('Preguntas actualizadas.');return ctx.done(a.id);
+   slot.append(el('p','Cargando preguntas…','muted'));
+   loadItems(ctx,a).then(list=>make(list.map((q,i)=>fromItem(q,'q'+i+'-'+Math.random().toString(36).slice(2,7))))).catch(e=>slot.replaceChildren(el('p',e.message,'muted')));
+   return form('',[el('p','Los cambios se aplican a quienes rindan desde ahora. Las notas ya registradas no se recalculan.','muted'),slot],'Guardar preguntas',async()=>{
+     await save('update_test',{aid:a.id,items:await items()});message('Preguntas actualizadas.');return ctx.done(a.id);
    });
-   group.append(el('p','Cargando preguntas…','muted'));
-   loadItems(ctx,a).then(list=>{group.replaceChildren();list.forEach(q=>add(q))}).catch(e=>group.replaceChildren(el('p',e.message,'muted')));
-   return f;
  }
- add();
- return form('',[...common(ctx,null,mode,{body:'Instrucciones'}),group,more],'Publicar '+labels[mode].toLowerCase(),async v=>{
-   const items=await questionsFrom(ctx,v,count);
-   const id=await read(ctx.db.rpc('publish_test',{cid:ctx.course.id,unit_name:v.module,heading:v.title,instructions:v.body,mode,items}));
+ make([newQuiz('q1')]);
+ return form('',[...common(ctx,null,mode,{body:'Instrucciones'}),el('span','Preguntas','bx-field-label'),slot],'Publicar '+labels[mode].toLowerCase(),async v=>{
+   const list=await items();
+   const id=await save('publish_test',{cid:ctx.course.id,unit_name:v.module,heading:v.title,instructions:v.body,mode,items:list});
    const row=await rowFrom(ctx,v,mode,null);delete row.module;delete row.title;delete row.body;
    await read(ctx.db.from('activities').update(row).eq('id',id));
    return ctx.done(id);
