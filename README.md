@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` `supabase/migrations/009_retakes_intro_email.sql` y `supabase/migrations/010_step_lock.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` `supabase/migrations/009_retakes_intro_email.sql`, `supabase/migrations/010_step_lock.sql`, `011_certificates.sql`, `012_course_visits.sql`, `013_due_reminders.sql`, `014_forum_only.sql` y `015_question_bank.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -94,6 +94,14 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
 
 - **Avance paso a paso:** el alumnado no puede abrir una actividad hasta completar la anterior: marcar la lección, terminar el ejercicio, enviar la entrega o rendir el examen. Viene activado y se desactiva en «⚙ Configurar curso → Reglas de avance». Funciona sin la migración; la migración 010 hace falta solo para poder desactivarlo.
 - **Capturas de pantalla en exámenes:** con Imprimir pantalla se ocultan las preguntas, se reemplaza el portapapeles y se registra el incidente. Con Windows+Shift (Recortes) o Cmd+Shift (Mac) las preguntas se ocultan antes de la captura. La impresión sale en blanco. Ninguna página web puede impedir del todo una captura: en celulares no se puede detectar, y la marca de agua con el nombre del estudiante sirve como disuasión.
+
+## Certificados, alertas, recordatorios y banco de preguntas (migraciones 011 a 015)
+
+- **Certificado (011):** al aprobar todas las unidades, el alumno escribe su nombre y obtiene un certificado con curso, promedio, fecha y un código. Se descarga en PDF con «Guardar como PDF» al imprimir. El servidor comprueba la aprobación antes de emitirlo. Cualquiera puede verificarlo, sin cuenta, en `https://tu-campus/?cert=CODIGO`.
+- **Alumnos que necesitan atención (012):** en Calificaciones el docente ve quién no entra hace más de 7 días (o nunca entró), quién tiene entregas vencidas y quién está desaprobando una unidad. Para escribirles se usa el foro.
+- **Recordatorios (013):** cada 30 minutos se avisa (campana y, si está configurado, email) a quien no hizo una entrega o examen que cierra en las próximas 24 h. Hay un solo aviso por actividad. Necesita la extensión **pg_cron**: si la migración falla en `create extension`, activala en Database → Extensions y volvé a correrla. La hora del aviso usa la zona `timezone` de `app_config` (por defecto, Buenos Aires).
+- **Sin mensajes directos (014):** toda la comunicación es por el foro. Los mensajes viejos quedan guardados, pero no se pueden enviar nuevos.
+- **Banco de preguntas (015):** en el examen, «Banco de preguntas» indica cuántas preguntas recibe cada estudiante. Cada estudiante, y cada recuperatorio, recibe otra selección al azar, y se corrige solo lo que recibió.
 
 ## Vista previa sin Supabase
 
