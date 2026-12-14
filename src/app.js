@@ -28,7 +28,21 @@ function form(title,fields,label,save){
 }
 function fold(label,child){const d=el('details');d.append(el('summary',label),child);return d}
 function card(...nodes){const c=box(...nodes);c.className='card';return c}
-function changeCourse(id){activeActivity=null;lastResult=null;courseId=id;tab='Contenido';return render()}
+let previewSession = null;
+function changeCourse(id, asStudent=false){
+ previewSession=asStudent?{completed:new Set(),answers:new Map(),posts:[]}:null;
+ activeActivity=null;lastResult=null;courseId=id;tab='Contenido';
+ window.scrollTo(0,0);
+ return render();
+}
+function cover(c) {
+ const art=el('div',null,'course-cover');
+ const known={'Primeros pasos en el campus':'portal','Planificación de un proyecto':'tiles','Introducción al análisis de datos':'bars'};
+ art.dataset.pattern=known[c.title]||['portal','tiles','bars'][c.id.charCodeAt(0)%3];
+ art.setAttribute('aria-hidden','true');
+ for(let i=0;i<4;i++)art.append(el('i'));
+ return art;
+}
 document.querySelector('#brand').onclick=e=>{e.preventDefault();changeCourse(null)};
 logout.onclick=()=>action(async()=>{await read(db.auth.signOut());courseId=null},logout);
 function login(register = false, email = '') {
@@ -74,7 +88,15 @@ async function catalog(){
  const items=courses.filter(c=>(c.owner_id===user.id||mine.has(c.id))===own);
  if(!own)s.append(el('h2','Catálogo del campus'));
  if(!items.length){s.append(el('p',own?'Todavía no tenés cursos en tu aula.':'No hay cursos disponibles para inscribirse.','muted'));continue}
- const grid=el('div',null,'grid');for(const c of items)grid.append(card(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary),btn(own?'Abrir aula':'Inscribirme',async()=>{if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)})));s.append(grid)
+ const grid=el('div',null,'grid');
+ for(const c of items){
+   const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
+   const links=el('div',null,'course-actions');
+   links.append(btn(own?'Abrir aula':'Inscribirme',async()=>{if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)}));
+   if(c.owner_id===user.id)links.append(btn('Vista de alumno',()=>changeCourse(c.id,true)));
+   const tile=card(cover(c),info,links);tile.classList.add('course-tile');grid.append(tile);
+ }
+ s.append(grid)
  }return s
 }
 function localDate(date){if(!date)return '';const d=new Date(date);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
@@ -88,10 +110,10 @@ function activityForm(course,a){
  })
 }
 const nameField=()=>field('student_name','Tu nombre','text','',{maxLength:100});
-function submission(a,existing,course){
+function submission(a,existing,course,preview){
  if(existing)return box(el('small','Entrega registrada'),el('p',existing.answer),el('strong',existing.grade==null?'Pendiente de corrección':existing.grade+' / 100'),el('p',existing.feedback));
  if(a.due_at&&Date.parse(a.due_at)<Date.now())return el('p','Entrega cerrada.');
- return fold('Responder tarea',form('',[nameField(),field('answer','Tu respuesta','textarea','',{maxLength:20000})],'Enviar entrega',async v=>{await read(db.from('submissions').insert({...v,activity_id:a.id}));await render()}))
+ return fold('Responder tarea',form('',[nameField(),field('answer','Tu respuesta','textarea','',{maxLength:20000})],'Enviar entrega',async v=>{if(preview)preview.answers.set(a.id,{...v,activity_id:a.id,title:a.title});else await read(db.from('submissions').insert({...v,activity_id:a.id}));await render()}))
 }
 const labels = {lesson:'Lección', assignment:'Tarea', video:'Video', resource:'Material de Drive', exam:'Examen', practice:'Autoevaluación', exercise:'Ejercicio'};
 const symbols = {lesson:'▤', assignment:'✎', video:'▷', resource:'▧', exam:'▦', practice:'◉', exercise:'◇'};
@@ -162,7 +184,7 @@ function creator(c,unit) {
  return fold('Agregar actividad',box(choice,panel));
 }
 
-function guidedExercise(a,teacher) {
+function guidedExercise(a,teacher,preview) {
  const area=card(), questions=a.questions;
  let position=0, responses=[];
  function draw(){
@@ -174,6 +196,7 @@ function guidedExercise(a,teacher) {
        if(position+1<questions.length){position++;draw();return}
        const r=await read(db.rpc('evaluate_test',{aid:a.id,responses,display_name:'Práctica'}));
        lastResult={id:a.id,result:r};
+       if(preview)preview.completed.add(a.id);
        if(teacher)result(r);else await render();
      });
      choice.className='exercise-choice';area.append(choice);
@@ -189,7 +212,7 @@ function guidedExercise(a,teacher) {
  return area;
 }
 
-function attempt(a,teacher,saved) {
+function attempt(a,teacher,saved,preview) {
  const exam=a.kind==='exam';
  if(exam && saved && !teacher) return card(el('h3','Examen entregado'),el('strong',saved.grade+' / 100'),el('p',saved.feedback));
  const questions=a.questions || [];
@@ -212,16 +235,20 @@ function attempt(a,teacher,saved) {
  const f=form('',fields,exam?'Entregar examen':'Comprobar respuestas',async v=>{
    const r=await read(db.rpc('evaluate_test',{aid:a.id,responses:questions.map((_,i)=>Number(v['q'+i])),display_name:v.student_name||'Práctica'}));
    lastResult={id:a.id,result:r};
+   if(preview){
+     preview.completed.add(a.id);
+     if(exam)preview.answers.set(a.id,{activity_id:a.id,title:a.title,grade:r.score,feedback:r.feedback.map(x=>x.text).join('\n')});
+   }
    if(teacher)show(r);else await render();
  });
  return box(teacher?el('small','Vista docente · La práctica no registra una nota personal.'):el('small',exam?'Un intento · Calificación automática':'Práctica repetible · Conservás tu mejor puntaje'),f,result);
 }
 
-async function content(c,teacher) {
+async function content(c,teacher,preview) {
  const [items,answers,records]=await Promise.all([
    read(db.from('activities').select('*').eq('course_id',c.id).order('created_at').order('id')),
-   teacher?[]:read(db.from('submissions').select('*,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id)),
-   teacher?[]:read(db.from('completions').select('activity_id,score,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id))
+   preview?[...preview.answers.values()]:teacher?[]:read(db.from('submissions').select('*,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id)),
+   preview?[...preview.completed].map(activity_id=>({activity_id})):teacher?[]:read(db.from('completions').select('activity_id,score,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id))
  ]);
  const completed=new Set([...answers,...records].map(x=>x.activity_id));
  const units=[...new Set(items.map(a=>a.module))];
@@ -253,21 +280,30 @@ async function content(c,teacher) {
    const {signedUrl}=await read(videoStore.createSignedUrl(a.video_path,14400));player.src=signedUrl;viewer.append(player)
  }
  const saved=answers.find(x=>x.activity_id===a.id);
- if(a.kind==='exercise')viewer.append(guidedExercise(a,teacher));
- if(['exam','practice'].includes(a.kind))viewer.append(attempt(a,teacher,saved));
- if(a.kind==='assignment'&&!teacher)viewer.append(submission(a,saved,c));
+ if(a.kind==='exercise')viewer.append(guidedExercise(a,teacher,preview));
+ if(['exam','practice'].includes(a.kind))viewer.append(attempt(a,teacher,saved,preview));
+ if(a.kind==='assignment'&&!teacher)viewer.append(submission(a,saved,c,preview));
  if(!teacher && ['lesson','video','resource'].includes(a.kind)){
    if(completed.has(a.id))viewer.append(el('strong','✓ Completada'));
-   else viewer.append(btn('Marcar como completada',async()=>{await read(db.from('completions').insert({activity_id:a.id}));activeActivity=a.id;await render()}))
+   else viewer.append(btn('Marcar como completada',async()=>{if(preview)preview.completed.add(a.id);else await read(db.from('completions').insert({activity_id:a.id}));activeActivity=a.id;await render()}))
  }
  if(teacher)viewer.append(fold('Editar contenido',a.resource_provider?linkBuilder(c,a.module,a):activityForm(c,a)));
  const nav=el('nav',null,'lesson-nav');nav.setAttribute('aria-label','Navegación de actividades');
  if(pos>0)nav.append(btn('← Anterior',()=>open(ordered[pos-1].id)));
  if(pos<ordered.length-1)nav.append(btn('Siguiente →',()=>open(ordered[pos+1].id)));
- viewer.append(nav);layout.append(index,viewer);if(teacher)wrap.append(creator(c,a.module));wrap.append(layout);return wrap;
+ viewer.append(nav);
+ if(window.matchMedia('(max-width:760px)').matches){
+   const drawer=el('details',null,'mobile-outline'), summary=el('summary','Recorrido del curso · '+(pos+1)+' / '+ordered.length);
+   drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
+ }
+ layout.append(index,viewer);if(teacher)wrap.append(creator(c,a.module));wrap.append(layout);return wrap;
 }
 
-async function grades(c,teacher){
+async function grades(c,teacher,preview){
+ if(preview){
+   const rows=[...preview.answers.values()];
+   return rows.length?box(...rows.map(r=>card(el('h3',r.title),el('strong',r.grade==null?'Pendiente de corrección':r.grade+' / 100'),el('p',r.feedback||r.answer)))):el('p','No hay entregas para mostrar.');
+ }
  let q=db.from('submissions').select('*,activities!inner(title,course_id)').eq('activities.course_id',c.id).order('activity_id').order('student_id');
  if(!teacher)q=q.eq('student_id',user.id);
  const s=box(),size=100;
@@ -278,21 +314,25 @@ async function grades(c,teacher){
  if(offset)s.append(btn('Anterior',()=>page(offset-size)));if(rows.length===size)s.append(btn('Siguiente',()=>page(offset+size)))}
  await page(0);return s
 }
-async function discussion(c){
- const s=box(form('Nueva intervención',[field('author_name','Tu nombre','text','',{maxLength:100}),field('body','Mensaje','textarea','',{maxLength:3000})],'Publicar',async v=>{await read(db.from('posts').insert({...v,course_id:c.id}));await render()}));
+async function discussion(c,preview){
+ const s=box(form('Nueva intervención',[field('author_name','Tu nombre','text','',{maxLength:100}),field('body','Mensaje','textarea','',{maxLength:3000})],'Publicar',async v=>{if(preview)preview.posts.unshift({...v,created_at:new Date().toISOString()});else await read(db.from('posts').insert({...v,course_id:c.id}));await render()}));
  const list=box();s.append(list);
  async function page(offset){const rows=await read(db.from('posts').select('*').eq('course_id',c.id).order('created_at',{ascending:false}).order('id').range(offset,offset+29));
- list.replaceChildren();for(const r of rows)list.append(card(el('h3',r.author_name),el('small',new Date(r.created_at).toLocaleString('es-AR')),el('p',r.body)));
- if(!rows.length)list.append(el('p','No hay mensajes para mostrar.'));
+ list.replaceChildren();const visible=preview&&!offset?[...preview.posts,...rows]:rows;for(const r of visible)list.append(card(el('h3',r.author_name),el('small',new Date(r.created_at).toLocaleString('es-AR')),el('p',r.body)));
+ if(!visible.length)list.append(el('p','No hay mensajes para mostrar.'));
  if(offset)list.append(btn('Más recientes',()=>page(offset-30)));if(rows.length===30)list.append(btn('Anteriores',()=>page(offset+30)))}
  await page(0);return s
 }
 async function classroom(id){
- const c=await read(db.from('courses').select('*').eq('id',id).single()),teacher=c.owner_id===user.id;
- const hero=box(el('small',teacher?'Aula docente':'Mi aula'),el('h1',c.title),el('p',c.summary));hero.className='course-hero';const s=box(btn('← Mis cursos',()=>changeCourse(null)),hero);
+ const c=await read(db.from('courses').select('*').eq('id',id).single()),owner=c.owner_id===user.id,preview=owner?previewSession:null,teacher=owner&&!preview;
+ const hero=box(el('small',teacher?'Aula docente':preview?'Vista de alumno':'Mi aula'),el('h1',c.title),el('p',c.summary));hero.className='course-hero';const tools=el('nav',null,'room-tools');
+ tools.append(btn('← Mis cursos',()=>changeCourse(null)));
+ if(owner)tools.append(btn(preview?'Volver a vista docente':'Vista de alumno',()=>changeCourse(id,!preview)));
+ const s=box(tools,hero);
+ if(preview)s.append(el('p','Vista de prueba. El avance y las entregas duran hasta que salgas de esta vista.','preview-note'));
  if(teacher)s.append(fold('Editar curso',courseForm(c)));
  const tabs=el('nav',null,'tabs');for(const label of ['Contenido','Foro','Calificaciones']){const b=btn(label,()=>{tab=label;return render()});b.setAttribute('aria-pressed',String(tab===label));tabs.append(b)}
- s.append(tabs,await (tab==='Contenido'?content(c,teacher):tab==='Foro'?discussion(c):grades(c,teacher)));return s
+ s.append(tabs,await (tab==='Contenido'?content(c,teacher,preview):tab==='Foro'?discussion(c,preview):grades(c,teacher,preview)));return s
 }
 async function render(){const n=++version;logout.hidden=!user;try{const screen=!user?login():courseId?await classroom(courseId):await catalog();if(n===version)app.replaceChildren(screen)}catch(e){if(n===version){app.replaceChildren(btn('Volver al campus',()=>changeCourse(null)));message(e.message)}}}
-db.auth.onAuthStateChange((event,session)=>{const next=session?.user;if(event==='INITIAL_SESSION'||next?.id!==user?.id){user=next;courseId=null;setTimeout(render,0)}});
+db.auth.onAuthStateChange((event,session)=>{const next=session?.user;if(event==='INITIAL_SESSION'||next?.id!==user?.id){user=next;courseId=null;previewSession=null;setTimeout(render,0)}});
