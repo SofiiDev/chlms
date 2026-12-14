@@ -1,3 +1,4 @@
+import {parseResource,resourceLinks} from './resources.js';
 import {createClient} from '@supabase/supabase-js';
 const db=createClient(CAMPUS_URL,CAMPUS_KEY);
 const app=document.querySelector('#app');
@@ -92,8 +93,8 @@ function submission(a,existing,course){
  if(a.due_at&&Date.parse(a.due_at)<Date.now())return el('p','Entrega cerrada.');
  return fold('Responder tarea',form('',[nameField(),field('answer','Tu respuesta','textarea','',{maxLength:20000})],'Enviar entrega',async v=>{await read(db.from('submissions').insert({...v,activity_id:a.id}));await render()}))
 }
-const labels = {lesson:'Lección', assignment:'Tarea', video:'Video', exam:'Examen', practice:'Autoevaluación', exercise:'Ejercicio'};
-const symbols = {lesson:'▤', assignment:'✎', video:'▷', exam:'▦', practice:'◉', exercise:'◇'};
+const labels = {lesson:'Lección', assignment:'Tarea', video:'Video', resource:'Material de Drive', exam:'Examen', practice:'Autoevaluación', exercise:'Ejercicio'};
+const symbols = {lesson:'▤', assignment:'✎', video:'▷', resource:'▧', exam:'▦', practice:'◉', exercise:'◇'};
 const videoStore = db.storage.from('course-videos');
 let activeActivity = null;
 let lastResult = null;
@@ -123,29 +124,40 @@ function testBuilder(c, mode, unit) {
  });
 }
 
-function videoBuilder(c,unit) {
- const file=field('file','Archivo MP4 o WebM (hasta 50 MiB)','file');
- file.querySelector('input').accept='video/mp4,video/webm';
- const state=el('p');state.setAttribute('role','status');
- return form('',[field('unit','Unidad','text',unit),field('heading','Título','text','',{maxLength:160}),field('body','Descripción','textarea'),file,state],'Subir video',async v=>{
-   const video=v.file;
-   if(!['video/webm','video/mp4'].includes(video.type)||video.size>52428800)throw Error('Elegí un archivo MP4 o WebM de hasta 50 MiB.');
-   const path=c.id+'/'+crypto.randomUUID()+(video.type==='video/mp4'?'.mp4':'.webm');
-   state.textContent='Subiendo video…';
-   try {
-     await read(videoStore.upload(path,video,{contentType:video.type}));
-     const row=await read(db.from('activities').insert({course_id:c.id,kind:'video',module:v.unit,title:v.heading,body:v.body,video_path:path}).select('id').single());
-     activeActivity=row.id;
-   } catch(e) {state.textContent='No se pudo publicar el video.';throw e}
+function linkBuilder(c,unit,a) {
+ const current=a?resourceLinks(a).open:'';
+ const fields=[field('unit','Unidad','text',unit),field('heading','Título','text',a?.title,{maxLength:160}),
+   field('body','Descripción','textarea',a?.body,{required:false}),
+   field('url','Enlace de YouTube o Google Drive','url',current)];
+ return form('',[...fields,el('small','En Drive, compartí el archivo o la carpeta con las personas que cursan. El campus respeta esos permisos.')],a?'Guardar material':'Agregar al curso',async v=>{
+   const ref=parseResource(v.url);
+   const values={module:v.unit,title:v.heading,body:v.body,...ref};
+   if(a){
+     if((a.kind==='video')!==(ref.resource_provider==='youtube'))throw Error('Para cambiar entre YouTube y Drive, agregá una actividad nueva.');
+     await read(db.from('activities').update(values).eq('id',a.id));activeActivity=a.id;
+   }else{
+     const row=await read(db.from('activities').insert({...values,course_id:c.id,kind:ref.resource_provider==='youtube'?'video':'resource'}).select('id').single());activeActivity=row.id;
+   }
    await render();
  });
 }
 
+function externalMaterial(a){
+ const {embed,open,label}=resourceLinks(a);
+ const section=box();
+ if(embed){
+   const frame=el('iframe');frame.title=a.title;frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
+   frame.allow='encrypted-media; picture-in-picture; fullscreen';frame.className='material-preview';frame.src=embed;section.append(frame);
+ }
+ const link=el('a',label+' ↗','material-link');link.href=open;link.target='_blank';link.rel='noopener noreferrer';
+ section.append(link);return section;
+}
+
 function creator(c,unit) {
- const choice=field('type','Formato','select','lesson',{choices:Object.entries(labels).filter(([key])=>key!=='assignment').map(([key,name])=>[key,key==='lesson'?'Lección o tarea':name])});
+ const choice=field('type','Formato','select','lesson',{choices:Object.entries(labels).filter(([key])=>key!=='assignment' && key!=='resource').map(([key,name])=>[key,key==='lesson'?'Lección o tarea':key==='video'?'YouTube o Google Drive':name])});
  const panel=box();
  const select=choice.querySelector('select');
- function paint(){const kind=select.value;panel.replaceChildren(kind==='lesson'?activityForm(c):kind==='video'?videoBuilder(c,unit):testBuilder(c,kind,unit))}
+ function paint(){const kind=select.value;panel.replaceChildren(kind==='lesson'?activityForm(c):kind==='video'?linkBuilder(c,unit):testBuilder(c,kind,unit))}
  select.onchange=paint;paint();
  return fold('Agregar actividad',box(choice,panel));
 }
@@ -235,7 +247,8 @@ async function content(c,teacher) {
  viewer.append(el('small',a.module+'  /  '+labels[a.kind],'eyebrow'));
  const heading=el('h2',a.title);heading.tabIndex=-1;viewer.append(heading,el('p',a.body,'activity-body'));
  if(a.due_at)viewer.append(el('small','Cierre · '+new Date(a.due_at).toLocaleString('es-AR')));
- if(a.kind==='video'){
+ if(a.resource_provider)viewer.append(externalMaterial(a));
+ else if(a.kind==='video'){
    const player=el('video');player.controls=true;player.preload='metadata';player.setAttribute('aria-label',a.title);
    const {signedUrl}=await read(videoStore.createSignedUrl(a.video_path,14400));player.src=signedUrl;viewer.append(player)
  }
@@ -243,11 +256,11 @@ async function content(c,teacher) {
  if(a.kind==='exercise')viewer.append(guidedExercise(a,teacher));
  if(['exam','practice'].includes(a.kind))viewer.append(attempt(a,teacher,saved));
  if(a.kind==='assignment'&&!teacher)viewer.append(submission(a,saved,c));
- if(!teacher && ['lesson','video'].includes(a.kind)){
+ if(!teacher && ['lesson','video','resource'].includes(a.kind)){
    if(completed.has(a.id))viewer.append(el('strong','✓ Completada'));
    else viewer.append(btn('Marcar como completada',async()=>{await read(db.from('completions').insert({activity_id:a.id}));activeActivity=a.id;await render()}))
  }
- if(teacher)viewer.append(fold('Editar contenido',activityForm(c,a)));
+ if(teacher)viewer.append(fold('Editar contenido',a.resource_provider?linkBuilder(c,a.module,a):activityForm(c,a)));
  const nav=el('nav',null,'lesson-nav');nav.setAttribute('aria-label','Navegación de actividades');
  if(pos>0)nav.append(btn('← Anterior',()=>open(ordered[pos-1].id)));
  if(pos<ordered.length-1)nav.append(btn('Siguiente →',()=>open(ordered[pos+1].id)));

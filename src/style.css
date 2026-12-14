@@ -14,3 +14,4 @@ fieldset{border:0;border-top:1px solid #d7e2da;padding:14px 0;margin:16px 0}lege
 @media(max-width:760px){.room{grid-template-columns:1fr}.outline{position:static;max-height:42vh}.reader{min-height:0}.tabs{gap:2px}.tabs button{padding:8px 10px}}
 
 .exercise-choice{display:block;text-align:left;width:100%;margin:9px 0;padding:14px 18px}.exercise-choice:hover{background:#edf7e5}
+.material-preview{width:100%;aspect-ratio:16/9;border:1px solid #cedad2;border-radius:12px;background:#f5f7f5}.material-link{display:inline-block;color:#20594a;font-weight:650;margin:12px 0 20px}
