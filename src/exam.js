@@ -19,6 +19,9 @@ function rules(a){
    'Un solo intento. Al terminar el tiempo se entrega automáticamente lo que respondiste.',
    'Cambiar de pestaña o de ventana, salir de pantalla completa o intentar copiar queda registrado para tu docente.'+(a.max_incidents?' Con '+a.max_incidents+' incidentes el examen se entrega solo.':''),
    a.require_fullscreen?'El examen se rinde en pantalla completa.':null,
+   a.lockdown!==false?'Si salís del examen (otra pestaña, otra app, otra ventana), las preguntas se ocultan hasta que vuelvas.':null,
+   a.max_away_seconds!=null?(a.max_away_seconds===0?'No podés salir del examen: al salir se entrega automáticamente.':'Si pasás más de '+a.max_away_seconds+' segundos fuera del examen, se entrega automáticamente.'):null,
+   a.block_split!==false?'La ventana tiene que estar maximizada: no se puede rendir con la pantalla dividida ni con otra ventana al lado.':null,
    a.shuffle_items?'Las preguntas y opciones aparecen en un orden distinto para cada estudiante.':null
  ].filter(Boolean);
  for(const t of items)list.append(el('li',t));
@@ -53,7 +56,7 @@ export function examRunner(ctx,a,{attempt,finish}){
    const deadline=session.deadline?Date.parse(session.deadline):null;
    const rand=seeded(user.id+':'+a.id),qOrder=order(n,rand,a.shuffle_items),oOrder=items.map(q=>order(q.options.length,rand,a.shuffle_items));
    const store='exam:'+user.id+':'+a.id,answers=JSON.parse(localStorage.getItem(store)||'{}');
-   let incidents=session.incidents||0,lastIncident=0,sent=false;
+   let incidents=session.incidents||0,lastIncident={},sent=false,asking=false;
    const stop=new AbortController(),on=(t,ev,fn)=>t.addEventListener(ev,fn,{signal:stop.signal});
 
    document.body.classList.add('exam-mode');
@@ -99,7 +102,8 @@ export function examRunner(ctx,a,{attempt,finish}){
    }
    submit.onclick=()=>{
      const missing=n-Object.keys(answers).length;
-     if(confirm(missing?'Te faltan '+missing+' preguntas. ¿Entregar igual?':'¿Entregar el examen?'))send();
+     asking=true;const yes=confirm(missing?'Te faltan '+missing+' preguntas. ¿Entregar igual?':'¿Entregar el examen?');setTimeout(()=>{asking=false},600);
+     if(yes)send();
    };
 
    // Temporizador con la hora del servidor (no depende del reloj de la computadora).
@@ -121,7 +125,7 @@ export function examRunner(ctx,a,{attempt,finish}){
    // ---- Antitrampa ----
    const warn=el('div',null,'exam-alert');warn.setAttribute('role','alert');area.append(warn);
    async function incident(kind,text){
-     if(sent||Date.now()-lastIncident<1500)return;lastIncident=Date.now();
+     if(sent||Date.now()-(lastIncident[kind]||0)<1500)return;lastIncident[kind]=Date.now();
      let limit=a.max_incidents;
      if(!teacher){try{const r=await read(db.rpc('log_exam_event',{aid:a.id,what:kind}));incidents=r.incidents;limit=r.limit}catch{incidents++}}
      else incidents++;
@@ -131,9 +135,9 @@ export function examRunner(ctx,a,{attempt,finish}){
      if(limit&&incidents>=limit&&!teacher)send('Se alcanzó el máximo de incidentes: el examen se entregó automáticamente.');
    }
    if(incidents)flags.textContent='⚠ '+incidents+(a.max_incidents?' / '+a.max_incidents:'');
-   on(document,'visibilitychange',()=>{if(document.hidden)incident('pestaña','Saliste de la pestaña del examen.')});
-   on(window,'blur',()=>incident('foco','La ventana del examen perdió el foco.'));
-   on(document,'fullscreenchange',()=>{if(a.require_fullscreen&&!document.fullscreenElement)incident('pantalla','Saliste de la pantalla completa.')});
+   on(document,'visibilitychange',()=>{if(document.hidden)leave('pestaña','Saliste de la pestaña del examen.')});
+   on(window,'blur',()=>leave('foco','Cambiaste a otra ventana o aplicación.'));
+   on(document,'fullscreenchange',()=>{if(a.require_fullscreen&&!document.fullscreenElement&&!sent){incident('pantalla','Saliste de la pantalla completa.');lock('pantalla','Volvé a pantalla completa','Este examen se rinde en pantalla completa. Tocá «Volver al examen» para continuar.')}});
    for(const ev of ['copy','cut','paste'])on(document,ev,e=>{e.preventDefault();incident('copiar','Copiar y pegar está deshabilitado durante el examen.')});
    on(document,'contextmenu',e=>e.preventDefault());
    on(document,'keydown',e=>{
@@ -143,6 +147,63 @@ export function examRunner(ctx,a,{attempt,finish}){
    });
    on(window,'beforeprint',()=>incident('imprimir','Imprimir está deshabilitado durante el examen.'));
    on(window,'beforeunload',e=>{if(!sent){e.preventDefault();e.returnValue=''}});
+   on(document,'dragstart',e=>e.preventDefault());
+
+   // ---- Bloqueo de pantalla: las preguntas se ocultan si sale del examen ----
+   const lockdown=a.lockdown!==false,maxAway=a.max_away_seconds??null;
+   const shield=el('div',null,'exam-shield');shield.hidden=true;shield.setAttribute('role','alertdialog');
+   const shieldTitle=el('h3'),shieldText=el('p'),resume=el('button','Volver al examen','primary');resume.type='button';
+   shield.append(el('span','🔒','exam-shield-icon'),shieldTitle,shieldText,resume);area.append(shield);
+   let awaySince=null,awayTotal=0,awayTimer=null,cause=null,smallLogged=false;
+   const desktop=matchMedia('(pointer:fine)').matches&&screen.availWidth>=900;
+   const tooSmall=()=>desktop&&a.block_split!==false&&(innerWidth<screen.availWidth*0.85||innerHeight<screen.availHeight*0.7);
+   function lock(kind,title,text){
+     if(sent||!lockdown&&kind!=='ventana')return;
+     if(cause==='ventana'&&kind!=='ventana'&&tooSmall())return; // el aviso de ventana tiene prioridad
+     cause=kind;shield.hidden=false;area.classList.add('locked');
+     shieldTitle.textContent=title;shieldText.textContent=text;
+     resume.hidden=kind==='ventana';
+   }
+   function unlock(){
+     if(tooSmall())return lock('ventana','Agrandá la ventana','Maximizá la ventana del navegador para seguir. No se puede rendir con la pantalla dividida o con otra ventana al lado.');
+     shield.hidden=true;area.classList.remove('locked');cause=null;
+   }
+   resume.onclick=()=>{if(a.require_fullscreen&&!teacher&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});unlock()};
+   function leave(kind,text){
+     if(sent||asking)return;
+     if(awaySince==null){
+       awaySince=Date.now();
+       incident(kind,text);
+       if(maxAway!=null&&!teacher){
+         const left=Math.max(0,maxAway-awayTotal/1000);
+         clearTimeout(awayTimer);
+         awayTimer=setTimeout(async()=>{await db.rpc('log_exam_event',{aid:a.id,what:'fuera:'+Math.round(maxAway-awayTotal/1000)+'s'}).catch(()=>{});send('Estuviste fuera del examen más tiempo del permitido: se entregó automáticamente.')},left*1000);
+         if(left===0)send('Saliste del examen: se entregó automáticamente.');
+       }
+     }
+     lock(kind,'El examen está oculto','Saliste del examen. Las preguntas se ocultan mientras estás afuera y la salida quedó registrada para tu docente.');
+   }
+   function back(){
+     if(awaySince==null||sent)return;
+     const secs=Math.round((Date.now()-awaySince)/1000);awayTotal+=Date.now()-awaySince;awaySince=null;clearTimeout(awayTimer);
+     if(secs>=3&&!teacher)db.rpc('log_exam_event',{aid:a.id,what:'fuera:'+secs+'s'}).then(r=>{if(r.data){incidents=r.data.incidents;flags.textContent='⚠ '+incidents+(r.data.limit?' / '+r.data.limit:'')}},()=>{});
+     if(maxAway!=null&&!teacher&&awayTotal/1000>maxAway)return send('Estuviste fuera del examen más tiempo del permitido: se entregó automáticamente.');
+     shieldText.textContent='Estuviste '+secs+' s fuera del examen'+(maxAway?' (en total '+Math.round(awayTotal/1000)+' de '+maxAway+' s permitidos)':'')+'. Quedó registrado para tu docente.';
+     shieldTitle.textContent='Volviste al examen';
+   }
+   // Además del evento blur, se revisa el foco periódicamente (detecta clics en otra app o en la barra del navegador).
+   const focusPoll=setInterval(()=>{
+     if(!area.isConnected||sent){clearInterval(focusPoll);return}
+     if(document.hidden||!document.hasFocus())leave(document.hidden?'pestaña':'foco',document.hidden?'Saliste de la pestaña del examen.':'Cambiaste a otra ventana o aplicación.');
+     else back();
+     if(tooSmall()){
+       if(!smallLogged){smallLogged=true;incident('ventana','La ventana del examen se achicó o se dividió la pantalla.')}
+       if(cause!=='ventana')lock('ventana','Agrandá la ventana','Maximizá la ventana del navegador para seguir. No se puede rendir con la pantalla dividida o con otra ventana al lado.');
+     }else{smallLogged=false;if(cause==='ventana')unlock()}
+   },400);
+   on(window,'focus',back);
+   // Varias pantallas conectadas (Chrome/Edge lo informan): se avisa y se registra una vez.
+   if(screen.isExtended&&!teacher){incident('monitores','Tenés más de una pantalla conectada. Quedó registrado: usá solo esta pantalla.')}
    if(a.require_fullscreen&&!teacher&&!document.fullscreenElement){
      const again=el('button','Volver a pantalla completa');again.type='button';
      again.onclick=()=>document.documentElement.requestFullscreen?.();

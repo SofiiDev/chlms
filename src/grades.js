@@ -174,7 +174,7 @@ function csv(course,units,graded,rows){
  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-const kinds={pestaña:'Salió de la pestaña',foco:'Perdió el foco',pantalla:'Salió de pantalla completa',copiar:'Intentó copiar o pegar',atajo:'Usó un atajo bloqueado',captura:'Captura de pantalla',imprimir:'Intentó imprimir'};
+const kinds={pestaña:'Salió de la pestaña',foco:'Salió a otra ventana o aplicación',pantalla:'Salió de pantalla completa',copiar:'Intentó copiar o pegar',atajo:'Usó un atajo bloqueado',captura:'Captura de pantalla',imprimir:'Intentó imprimir',ventana:'Achicó la ventana o dividió la pantalla',monitores:'Tiene varias pantallas conectadas'};
 function integrity(ctx,attempts,names){
  const t=el('table',null,'gradebook integrity'),head=el('tr');
  for(const h of ['Estudiante','Examen','Comenzó','Duración','Estado','Incidentes',''])head.append(el('th',h));
@@ -190,8 +190,10 @@ function integrity(ctx,attempts,names){
    if(x.log?.length){
      const counts={};for(const e of x.log)counts[e.kind]=(counts[e.kind]||0)+1;
      const d=el('details',null,'incident-log');d.append(el('summary','ver detalle'));
-     const ul=el('ul');for(const [k,n] of Object.entries(counts))ul.append(el('li',(kinds[k]||k)+' × '+n));
-     for(const e of x.log.slice(-8))ul.append(el('li',new Date(e.at).toLocaleTimeString('es-AR')+' · '+(kinds[e.kind]||e.kind),'muted'));
+     const away=x.log.filter(e=>e.kind.startsWith('fuera:')).reduce((t,e)=>t+parseInt(e.kind.slice(6)),0);
+     const ul=el('ul');for(const [k,n] of Object.entries(counts))if(!k.startsWith('fuera:'))ul.append(el('li',(kinds[k]||k)+' × '+n));
+     if(away)ul.prepend(el('li','⏱ Tiempo total fuera del examen: '+(away>=60?Math.floor(away/60)+' min '+away%60+' s':away+' s')));
+     for(const e of x.log.slice(-8))ul.append(el('li',new Date(e.at).toLocaleTimeString('es-AR')+' · '+(e.kind.startsWith('fuera:')?'Volvió después de '+e.kind.slice(6):kinds[e.kind]||e.kind),'muted'));
      d.append(ul);inc.append(d);
    }
    const reset=btn('Permitir rendir de nuevo',async()=>{
@@ -204,6 +206,6 @@ function integrity(ctx,attempts,names){
  }
  t.append(thead,body);
  const wrap=el('div',null,'book-scroll');wrap.append(t);
- const note=el('p','Los incidentes se registran cuando el estudiante cambia de pestaña o de ventana, sale de pantalla completa o intenta copiar, imprimir o usar atajos. Sirven como indicio, no como prueba: revisalos junto con el resto de su desempeño.','muted legend-note');
+ const note=el('p','Los incidentes se registran cuando el estudiante cambia de pestaña, de ventana o de aplicación (con el tiempo que estuvo afuera), achica o divide la ventana, sale de pantalla completa o intenta copiar, imprimir o usar atajos. Sirven como indicio, no como prueba: revisalos junto con el resto de su desempeño.','muted legend-note');
  const box2=el('div');box2.append(wrap,note);return box2;
 }

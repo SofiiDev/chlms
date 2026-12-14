@@ -387,3 +387,40 @@ body.exam-mode .reader>*:not(.exam-card):not(section:has(.exam-card)){display:no
 .lock-note{display:block;margin:4px 12px 8px;line-height:1.4}
 .step-flag.date{font-size:.72rem;white-space:nowrap;color:#2f4f80}
 .exam-card.running{overflow:clip}body.exam-mode{overflow-x:hidden}
+
+/* ===== Modos: docente / alumno de prueba / vista rápida ===== */
+.mode-pill{padding:5px 12px;border-radius:99px;font-size:.8rem!important;font-weight:700;opacity:1!important;white-space:nowrap}
+.mode-pill.teacher{background:#e3f3d2;color:#24572f}
+.mode-pill.test{background:#e9e6ff;color:#3d2f9e}
+.mode-pill.preview{background:#eef0ec;color:#45524b}
+@media(max-width:550px){header .mode-pill{display:inline-block}}
+.view-switch{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:#eef2ea;border:1px solid #d6dfd2;flex-wrap:wrap}
+.view-switch-label{font-size:.8rem;font-weight:650;color:#51675e;padding:0 6px}
+.view-switch .view-option{border:none;background:transparent;border-radius:9px;padding:7px 12px;font-size:.88rem}
+.view-switch .view-option[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #19362c26;font-weight:700;cursor:default}
+.view-switch .view-option.teacher[aria-pressed=true]{color:#20594a}
+.view-switch .view-option.test[aria-pressed=true]{color:#3d2f9e}
+.room-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.test-button{border-color:#b9b0f0;color:#3d2f9e}.test-button:hover{background:#f3f1ff}
+.mode-ribbon{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:-8px 0 16px;padding:12px 18px;border-radius:14px;background:linear-gradient(100deg,#3d2f9e,#5b4bc4);color:#fff;box-shadow:0 8px 24px #3d2f9e40}
+.mode-ribbon-text{display:grid;flex:1;min-width:220px}.mode-ribbon-text strong{letter-spacing:.02em}.mode-ribbon-text span{font-size:.85rem;opacity:.9}
+.mode-ribbon .ribbon-main{background:#fff;color:#3d2f9e;border-color:#fff;font-weight:700}
+.mode-ribbon .ribbon-ghost{background:transparent;color:#fff;border-color:#ffffff80}
+.mode-ribbon button:hover{outline:2px solid #fff}
+body[data-mode=test]{background:#f5f3ff}
+body[data-mode=test] header{border-bottom:3px solid #5b4bc4}
+body[data-mode=test] .course-hero{background:linear-gradient(110deg,#2e2477,#4a3cb0)}
+body[data-mode=test] .course-hero small{color:#d9d3ff}
+body[data-mode=teacher] header{border-bottom:3px solid #6ea36f}
+body[data-mode=preview] header{border-bottom:3px dashed #8a958e}
+body[data-mode=preview] .course-hero{background:linear-gradient(110deg,#3e4a45,#59665f)}
+.preview-note{padding:10px 14px;border-radius:10px;background:#eef0ec;border:1px dashed #9aa59e}
+
+/* Examen blindado: pantalla oculta al salir */
+.exam-card.running.locked .exam-sheet,.exam-card.running.locked .exam-nav{filter:blur(14px);pointer-events:none;user-select:none}
+.exam-shield{position:fixed;inset:0;z-index:70;display:grid;place-content:center;justify-items:center;gap:6px;padding:24px;text-align:center;background:#122c2ae6;color:#fff;backdrop-filter:blur(10px);animation:fade-up .2s ease}
+.exam-shield[hidden]{display:none}
+.exam-shield h3{font-size:1.6rem;margin:6px 0}.exam-shield p{max-width:52ch;color:#d6e8db}
+.exam-shield-icon{font-size:3rem}
+.exam-shield .primary{margin-top:12px;min-height:46px;padding-inline:28px}
+.mode-ribbon .ribbon-ghost[aria-pressed=true]{background:#fff3;border-color:#fff}

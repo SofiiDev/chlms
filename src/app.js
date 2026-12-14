@@ -12,7 +12,9 @@ import {youtubePlayer,filePlayer,watched} from './player.js';
 import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
 
-const db=createClient(CAMPUS_URL,CAMPUS_KEY);
+const mainDb=createClient(CAMPUS_URL,CAMPUS_KEY);
+// db y user cambian mientras el docente usa el "alumno de prueba" (una cuenta anónima real).
+let db=mainDb,testDb=null,teacherUser=null,testCourse=null,teacherName=null,skipLocks=false;
 const app=document.querySelector('#app');
 const logout=document.querySelector('#logout');
 let user,courseId,tab='Contenido',version=0;
@@ -33,7 +35,7 @@ function cover(c){
  return art;
 }
 document.querySelector('#brand').onclick=e=>{e.preventDefault();changeCourse(null)};
-logout.onclick=()=>action(async()=>{await read(db.auth.signOut());courseId=null},logout);
+logout.onclick=()=>action(async()=>{leaveTest();await read(mainDb.auth.signOut());courseId=null},logout);
 
 function login(register=false,email=''){
  const heading=register?'Creá tu cuenta':'Ingresá al campus';
@@ -95,6 +97,69 @@ function courseSettings(course,items){
  return fold('⚙ Configurar curso',box(courseForm(course),rules,orderBox,danger));
 }
 
+/* ---------- Alumno de prueba ---------- */
+const testName='Alumno de prueba';
+const testClient=()=>testDb||=createClient(CAMPUS_URL,CAMPUS_KEY,{auth:{storageKey:'chlms-alumno-prueba',persistSession:true,autoRefreshToken:true}});
+async function startTestStudent(c){
+ const t=testClient(),owner=user;
+ let {data:{session}}=await t.auth.getSession();
+ if(session){const {error}=await mainDb.rpc('claim_test_student',{cid:c.id,sid:session.user.id});if(error){await t.auth.signOut({scope:'local'});session=null}}
+ if(!session){
+   const {data,error}=await t.auth.signInAnonymously({options:{data:{name:testName}}});
+   if(error){
+     message(/anonymous|disabled|not enabled/i.test(error.message)?'Para entregar como alumno real, activá en Supabase: Authentication → Sign In / Providers → «Allow anonymous sign-ins». Mientras tanto abrí la vista simulada (no guarda).':error.message);
+     return changeCourse(c.id,true);
+   }
+   session=data.session;
+   await read(mainDb.rpc('claim_test_student',{cid:c.id,sid:session.user.id}));
+ }
+ const sid=session.user.id;
+ const mine=await read(t.from('enrolments').select('course_id').eq('course_id',c.id).eq('student_id',sid));
+ if(!mine.length)await read(t.from('enrolments').insert({course_id:c.id}));
+ closeChat(db);
+ teacherUser=owner;db=t;user={...session.user,email:testName};testCourse=c.id;
+ teacherName=localStorage.getItem('campus-name');localStorage.setItem('campus-name',testName);
+ previewSession=null;activeActivity=null;lastResult=null;reviewing=null;chatWith=null;courseId=c.id;tab='Contenido';
+ window.scrollTo(0,0);return render();
+}
+function leaveTest(){
+ if(!testCourse)return null;
+ closeChat(db);const id=testCourse;
+ db=mainDb;user=teacherUser;teacherUser=null;testCourse=null;
+ if(teacherName==null)localStorage.removeItem('campus-name');else localStorage.setItem('campus-name',teacherName);
+ return id;
+}
+const exitTestStudent=()=>changeCourse(leaveTest());
+async function resetTestStudent(){
+ if(!confirm('Se borra el alumno de prueba con todas sus entregas, notas, intentos de examen, mensajes y publicaciones del foro, en todos tus cursos. ¿Empezar de cero?'))return;
+ const id=leaveTest();
+ await read(mainDb.rpc('reset_test_student',{cid:id}));
+ await testClient().auth.signOut({scope:'local'}).catch(()=>{});
+ message('Listo: el alumno de prueba empieza de cero.');
+ return startTestStudent({id});
+}
+function modeRibbon(){
+ const r=el('div',null,'mode-ribbon');r.setAttribute('role','status');
+ const text=el('div',null,'mode-ribbon-text');
+ text.append(el('strong','🧪 Estás viendo el curso como ALUMNO DE PRUEBA'),el('span','Todo lo que hagas es real: las entregas y exámenes llegan a tu panel docente con notificación.'));
+ const skip=btn(skipLocks?'🔓 Bloqueos desactivados':'🔒 Saltar bloqueos',()=>{skipLocks=!skipLocks;return render()},'ribbon-ghost');
+ skip.setAttribute('aria-pressed',String(skipLocks));skip.title='Solo para probar: abre las unidades bloqueadas sin aprobar las anteriores (las fechas del servidor siguen valiendo).';
+ r.append(text,btn('👩‍🏫 Volver a vista docente',exitTestStudent,'ribbon-main'),skip,btn('↺ Empezar de cero',resetTestStudent,'ribbon-ghost'));
+ return r;
+}
+function viewSwitch(id,current){
+ const s=el('div',null,'view-switch');s.setAttribute('role','group');s.setAttribute('aria-label','Ver el curso como');
+ s.append(el('span','Ver como:','view-switch-label'));
+ const opts=[['teacher','👩‍🏫 Docente',()=>testCourse?exitTestStudent():changeCourse(id)],['test','🧪 Alumno de prueba',()=>startTestStudent({id})],['preview','👁 Vista rápida',()=>changeCourse(leaveTest()??id,true)]];
+ for(const [k,label,go] of opts){const b=btn(label,current===k?()=>{}:go,'view-option '+k);b.setAttribute('aria-pressed',String(current===k));s.append(b)}
+ return s;
+}
+function setMode(mode){
+ document.body.dataset.mode=mode||'';
+ const pill=document.querySelector('#mode-pill');
+ if(pill){pill.hidden=!mode||mode==='student';pill.textContent=mode==='teacher'?'👩‍🏫 Modo docente':mode==='test'?'🧪 Alumno de prueba':mode==='preview'?'👁 Vista rápida de alumno':'';pill.className='mode-pill '+(mode||'')}
+}
+
 async function catalog(){
  const [courses,enrolled,teachers]=await Promise.all([read(db.from('courses').select('*').order('created_at',{ascending:false})),read(db.from('enrolments').select('course_id').eq('student_id',user.id)),read(db.from('teachers').select('user_id'))]);
  const mine=new Set(enrolled.map(e=>e.course_id)),s=box(el('h1','Mis cursos'));
@@ -108,7 +173,7 @@ async function catalog(){
      const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
      const links=el('div',null,'course-actions');
      links.append(btn(own?'Abrir aula':'Inscribirme',async()=>{if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)}));
-     if(c.owner_id===user.id)links.append(btn('Vista de alumno',()=>changeCourse(c.id,true)));
+     if(c.owner_id===user.id)links.append(btn('🧪 Probar como alumno',()=>startTestStudent(c),'test-button'));
      const tile=card(cover(c),info,links);tile.classList.add('course-tile');grid.append(tile);
    }
    s.append(grid);
@@ -286,7 +351,7 @@ async function content(ctx){
  const {course:c,teacher,preview,items,record,answers}=ctx;
  const st=standing(c,items,record,{pendingPasses:!!preview});
  const ordered=st.units.flatMap(u=>u.items);
- const isLocked=id=>!teacher&&st.locked.has(id);
+ const isLocked=id=>!teacher&&!(testCourse&&skipLocks)&&st.locked.has(id);
  // Explica por qué está bloqueada una actividad o unidad y cuándo/cómo se libera.
  const when=d=>dateTime(d).replace(/\.$/,'');
  const quote=list=>list.map(x=>'«'+x.title+'»').join(', ');
@@ -461,18 +526,22 @@ async function content(ctx){
 async function classroom(id){
  closeChat(db);
  const c=await read(db.from('courses').select('*').eq('id',id).single()),owner=c.owner_id===user.id,preview=owner?previewSession:null,teacher=owner&&!preview;
+ const mode=testCourse?'test':teacher?'teacher':preview?'preview':'student';setMode(mode);
  const items=await read(db.from('activities').select('*').eq('course_id',c.id).order('position').order('created_at').order('id'));
  const {record,answers}=await studentRecord(c,teacher,preview);
  const ctx={db,user,course:c,teacher,preview,items,record,answers,chatWith,
    open:async aid=>{tab='Contenido';activeActivity=aid;lastResult=null;await render()},
    chat:async sid=>{tab='Mensajes';chatWith=sid;await render()},
    refresh:()=>render()};
- const hero=box(el('small',teacher?'Aula docente':preview?'Vista de alumno':'Mi aula'),el('h1',c.title),el('p',c.summary));hero.className='course-hero';
+ const eyebrow={teacher:'👩‍🏫 Aula docente · estás editando el curso',test:'🧪 Vista de alumno de prueba',preview:'👁 Vista rápida de alumno · no guarda',student:'Mi aula'}[mode];
+ const hero=box(el('small',eyebrow),el('h1',c.title),el('p',c.summary));hero.className='course-hero';
  const tools=el('nav',null,'room-tools');
- tools.append(btn('← Mis cursos',()=>changeCourse(null)));
- if(owner)tools.append(btn(preview?'Volver a vista docente':'Vista de alumno',()=>changeCourse(id,!preview)));
- const s=box(tools,hero);
- if(preview)s.append(el('p','Vista de prueba. El avance, las entregas y los recordatorios duran hasta que salgas de esta vista.','preview-note'));
+ tools.append(btn('← Mis cursos',()=>changeCourse(leaveTest()&&null)));
+ if(owner||testCourse)tools.append(viewSwitch(id,mode));
+ const s=box();
+ if(testCourse)s.append(modeRibbon());
+ s.append(tools,hero);
+ if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «🧪 Alumno de prueba».','preview-note'));
  const unread=await unreadCount(ctx).catch(()=>0);
  const tabs=el('nav',null,'tabs');tabs.setAttribute('aria-label','Secciones del aula');
  for(const label of ['Contenido','Calendario','Calificaciones','Foro','Mensajes']){
@@ -487,6 +556,7 @@ async function classroom(id){
 
 async function render(){
  const n=++version;logout.hidden=!user;
+ if(!courseId)setMode('');
  try{
    const screen=!user?login():courseId?await classroom(courseId):await catalog();
    if(n===version)app.replaceChildren(screen);
@@ -495,14 +565,14 @@ async function render(){
  }
 }
 function openNotice(n){
- previewSession=null;courseId=n.course_id;lastResult=null;
+ leaveTest();previewSession=null;courseId=n.course_id;lastResult=null;
  if(n.kind==='graded'){tab='Contenido';activeActivity=n.activity_id}else tab='Calificaciones';
  window.scrollTo(0,0);return render();
 }
-db.auth.onAuthStateChange((event,session)=>{
- const next=session?.user;
- if(event==='INITIAL_SESSION'||next?.id!==user?.id){
-   user=next;courseId=null;previewSession=null;setTimeout(render,0);
-   if(user)startNotifications(db,user,openNotice);else stopNotifications();
+mainDb.auth.onAuthStateChange((event,session)=>{
+ const next=session?.user,current=teacherUser||user;
+ if(event==='INITIAL_SESSION'||next?.id!==current?.id){
+   leaveTest();user=next;courseId=null;previewSession=null;setTimeout(render,0);
+   if(user)startNotifications(mainDb,user,openNotice);else stopNotifications();
  }
 });

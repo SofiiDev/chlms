@@ -7,11 +7,12 @@ const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return nu
 let data=load()||seed();
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 save();
-export function resetPreview(){localStorage.removeItem(KEY);data=seed();save()}
+export function resetPreview(){localStorage.removeItem(KEY);localStorage.removeItem('mock-chlms-alumno-prueba');data=seed();save()}
 
 const role=new URLSearchParams(location.search).get('as')||'docente';
 const me=USERS[role]||USERS.docente;
-const uid=()=>me.id;
+let actor=me;
+const uid=()=>actor.id;
 const wait=(ms=120)=>new Promise(r=>setTimeout(r,ms));
 const ok=d=>({data:d,error:null});
 const fail=m=>({data:null,error:{message:m}});
@@ -32,7 +33,7 @@ function onSubmission(sub,old){
 const defaults={
  courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',created_at:now(),sequential:false,passing_score:60,module_order:[],unit_dates:{}}),
  enrolments:()=>({student_id:uid(),enrolled_at:now()}),
- activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true}),
+ activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,lockdown:true,block_split:true,max_away_seconds:null}),
  notifications:()=>({id:crypto.randomUUID(),created_at:now(),read_at:null}),
  submissions:()=>({student_id:uid(),submitted_at:now(),grade:null,feedback:null,file_path:null}),
  completions:()=>({student_id:uid(),score:null}),
@@ -59,7 +60,7 @@ function visible(table,row){
 const get=(row,path)=>path.split('.').reduce((v,k)=>v?.[k],row);
 
 class Query{
- constructor(table){this.table=table;this.filters=[];this.sorts=[];this.op='select';this.join=null}
+ constructor(table){this.who=actor;this.table=table;this.filters=[];this.sorts=[];this.op='select';this.join=null}
  select(cols=''){if(this.op!=='select')this.returning=true;if(/activities!inner/.test(cols))this.join='activities';return this}
  insert(rows){this.op='insert';this.rows=Array.isArray(rows)?rows:[rows];return this}
  update(values){this.op='update';this.values=values;return this}
@@ -80,6 +81,7 @@ class Query{
  }
  async run(){
    await wait();
+   actor=this.who;
    const t=this.table;
    if(this.op==='insert'){
      const out=[];
@@ -171,7 +173,7 @@ const rpc={
  },
  log_exam_event({aid,what}){
    const att=data.exam_attempts.find(x=>x.activity_id===aid&&x.student_id===uid()&&!x.submitted_at);
-   if(att){att.incidents++;att.log.push({at:now(),kind:what});save()}
+   if(att){if(!String(what).startsWith('fuera:'))att.incidents++;att.log.push({at:now(),kind:what});save()}
    return ok({incidents:att?.incidents||0,limit:data.activities.find(x=>x.id===aid)?.max_incidents});
  },
  test_items({aid}){
@@ -189,9 +191,27 @@ const rpc={
    const f=r=>!(r.activity_id===aid&&r.student_id===sid);
    data.exam_attempts=data.exam_attempts.filter(f);data.submissions=data.submissions.filter(f);data.completions=data.completions.filter(f);save();return ok(null);
  },
+ claim_test_student({cid,sid}){
+   if(!teaches(cid))return fail('Solo quien dicta el curso puede crear un alumno de prueba');
+   data.test_students=data.test_students||[];
+   const t=data.test_students.find(x=>x.student_id===sid);
+   if(t&&t.owner_id!==uid())return fail('Esa cuenta de prueba pertenece a otra persona');
+   if(!sid.startsWith('anon-'))return fail('El alumno de prueba debe ser una cuenta anónima');
+   if(t)t.course_id=cid;else data.test_students.push({student_id:sid,course_id:cid,owner_id:uid()});
+   save();return ok(null);
+ },
+ reset_test_student({cid}){
+   if(!teaches(cid))return fail('Permiso inválido');
+   const gone=new Set((data.test_students||[]).filter(t=>t.owner_id===uid()).map(t=>t.student_id));
+   for(const k of ['enrolments','submissions','completions','exam_attempts','messages'])data[k]=data[k].filter(r=>!gone.has(r.student_id));
+   data.posts=data.posts.filter(p=>!gone.has(p.author_id));
+   data.test_students=data.test_students.filter(t=>!gone.has(t.student_id));
+   save();return ok(gone.size);
+ },
  course_roster({cid}){
    if(!teaches(cid))return ok([]);
-   return ok(data.enrolments.filter(e=>e.course_id===cid).map(e=>({student_id:e.student_id,email:Object.values(USERS).find(u=>u.id===e.student_id)?.email||data.extraUsers?.[e.student_id]||'estudiante',enrolled_at:e.enrolled_at})).sort((a,b)=>a.email.localeCompare(b.email)));
+   const test=new Set((data.test_students||[]).map(t=>t.student_id));
+   return ok(data.enrolments.filter(e=>e.course_id===cid).map(e=>({student_id:e.student_id,is_test:test.has(e.student_id),email:test.has(e.student_id)?'🧪 Alumno de prueba':Object.values(USERS).find(u=>u.id===e.student_id)?.email||data.extraUsers?.[e.student_id]||'estudiante',enrolled_at:e.enrolled_at})).sort((a,b)=>a.is_test-b.is_test||a.email.localeCompare(b.email)));
  }
 };
 
@@ -204,17 +224,24 @@ function storage(bucket){
  };
 }
 
-export function createClient(){
+export function createClient(_url,_key,opts){
+ // Un segundo cliente con storageKey propio simula la sesión anónima del alumno de prueba.
+ const store=opts?.auth?.storageKey;
+ let who=me;
+ if(store){try{who=JSON.parse(localStorage.getItem('mock-'+store))||null}catch{who=null}}
+ const session=()=>who?{user:{id:who.id,email:who.email||null,is_anonymous:!!who.anon}}:null;
  return {
-   from:t=>new Query(t),
-   rpc:async(name,args)=>{await wait(150);return rpc[name]?rpc[name](args):fail('RPC desconocida: '+name)},
+   from:t=>{actor=who;return new Query(t)},
+   rpc:async(name,args)=>{await wait(150);actor=who;return rpc[name]?rpc[name](args):fail('RPC desconocida: '+name)},
    storage:{from:storage},
    auth:{
      onAuthStateChange(cb){setTimeout(()=>cb('INITIAL_SESSION',{user:{id:me.id,email:me.email}}),0);return {data:{subscription:{unsubscribe(){}}}}},
-     async signOut(){location.search='';return ok(null)},
+     async signOut(o){if(store){who=null;localStorage.removeItem('mock-'+store);return ok(null)}location.search='';return ok(null)},
+     async getSession(){return ok({session:session()})},
+     async signInAnonymously(){who={id:'anon-'+crypto.randomUUID().slice(0,8),anon:true};if(store)localStorage.setItem('mock-'+store,JSON.stringify(who));return ok({session:session(),user:session().user})},
      async signInWithPassword(){return ok(null)},async signUp(){return ok({session:null})}
    },
-   channel(){const ch={on(_e,f,cb){ch.cb=p=>{if(p.table===f.table&&(f.table!=='notifications'||p.new.user_id===uid()))cb(p)};listeners.push(ch.cb);return ch},subscribe(){return ch}};return ch},
+   channel(){const ch={on(_e,f,cb){ch.cb=p=>{if(p.table===f.table&&(f.table!=='notifications'||p.new.user_id===who?.id))cb(p)};listeners.push(ch.cb);return ch},subscribe(){return ch}};return ch},
    removeChannel(ch){const i=listeners.indexOf(ch.cb);if(i>=0)listeners.splice(i,1)}
  };
 }

@@ -42,7 +42,7 @@ export function seed(){
      {prompt:'El ___ es una fecha clave para revisar el avance.',options:['hito','presupuesto','equipo']},
      {prompt:'Todo proyecto termina con una etapa de ___.',options:['inicio','compra','cierre']}]}),
    A({id:'a-task',module:'Unidad 2 · Planificación',kind:'assignment',title:'Tu primer plan',body:'Elegí un proyecto personal o laboral y armá un plan con: objetivo, alcance, tres hitos con fecha y dos riesgos.\n\nPodés escribirlo acá o adjuntar un documento.',accepts_files:true,due_at:at(5,23)}),
-   A({id:'a-midterm',module:'Unidad 2 · Planificación',kind:'exam',title:'Parcial de la unidad 2',body:'Examen con tiempo. Leé las condiciones antes de comenzar.',time_limit:5,max_incidents:3,due_at:at(7,23),question_count:3}),
+   A({id:'a-midterm',module:'Unidad 2 · Planificación',kind:'exam',title:'Parcial de la unidad 2',body:'Examen con tiempo. Leé las condiciones antes de comenzar.',time_limit:5,max_incidents:5,max_away_seconds:30,due_at:at(7,23),question_count:3}),
    A({id:'a-u3',module:'Unidad 3 · Cierre',kind:'lesson',title:'Cerrar y aprender',body:'El cierre incluye entregar, evaluar resultados y registrar aprendizajes para el próximo proyecto.'}),
    A({id:'a-exam',module:'Unidad 3 · Cierre',kind:'exam',title:'Examen final',body:'Un solo intento. Leé con atención.',available_at:at(12,9),questions:[
      {prompt:'¿Qué etapa sigue a la ejecución?',options:['Cierre','Control','Definición']},

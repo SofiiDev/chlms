@@ -61,7 +61,11 @@ function examFields(a){
    field('due_at','Cierre: no se puede comenzar después de esta fecha','datetime-local',localInput(a?.due_at),{required:false}),
    field('max_incidents','Incidentes antes de entregar automáticamente (0 = solo registrar)','number',a?.max_incidents??3,{min:0,max:50}),
    field('shuffle_items','Mezclar preguntas y opciones para cada estudiante','checkbox',a?a.shuffle_items:true),
-   field('require_fullscreen','Exigir pantalla completa','checkbox',a?a.require_fullscreen:false));
+   field('require_fullscreen','Exigir pantalla completa','checkbox',a?a.require_fullscreen:false),
+   field('lockdown','Ocultar las preguntas si sale del examen (otra pestaña, app o ventana) hasta que vuelva','checkbox',a?a.lockdown!==false:true),
+   field('block_split','Exigir ventana maximizada (impide pantalla dividida o tener una IA al lado)','checkbox',a?a.block_split!==false:true),
+   field('max_away_seconds','Segundos máximos fuera del examen antes de entregarlo solo (vacío = sin límite, 0 = tolerancia cero)','number',a?.max_away_seconds??'',{required:false,min:0,max:3600}),
+   el('p','Ningún navegador puede impedir que alguien consulte un celular u otra computadora. Estas medidas dificultan usar otra app o una IA en el mismo equipo y dejan registro de cada salida.','muted'));
  return box;
 }
 /** Campos comunes a todas las actividades. */
@@ -85,6 +89,7 @@ async function rowFrom(ctx,v,kind,a){
  if(kind==='exam'){
    out.time_limit=v.time_limit?Number(v.time_limit):null;out.max_incidents=Number(v.max_incidents||0);
    out.shuffle_items=!!v.shuffle_items;out.require_fullscreen=!!v.require_fullscreen;
+   out.lockdown=!!v.lockdown;out.block_split=!!v.block_split;out.max_away_seconds=v.max_away_seconds===''||v.max_away_seconds==null?null:Number(v.max_away_seconds);
  }
  if(tests.includes(kind))out.review_id=v.review_id||null;
  else out.video_gate=!!v.video_gate;

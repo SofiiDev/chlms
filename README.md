@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` y `supabase/migrations/007_editing_security.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` y `supabase/migrations/008_test_student.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -65,6 +65,18 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
 - **Fechas límite:** tareas con cuenta regresiva; después del cierre no se aceptan entregas.
 - **Notificaciones (🔔):** cada entrega o examen rendido avisa al docente al instante (trigger `notify_submission` + realtime), y cada corrección avisa al estudiante. También aparecen como notificaciones del navegador si la pestaña está en segundo plano.
 - **Bloqueos explicados:** una actividad o unidad bloqueada indica la fecha en que se desbloquea, si depende de una corrección pendiente del docente, de alcanzar el promedio o de completar evaluaciones.
+
+## Alumno de prueba y examen blindado (migración 008)
+
+- **Modo visible siempre:** el encabezado muestra «👩‍🏫 Modo docente», «🧪 Alumno de prueba» o «👁 Vista rápida», y el aula tiene un selector «Ver como». En modo alumno de prueba todo se tiñe de violeta y una franja fija recuerda dónde estás.
+- **Alumno de prueba real:** «🧪 Probar como alumno» crea una cuenta anónima propia del docente, la inscribe y permite entregar tareas, rendir exámenes, escribir en el foro y chatear de verdad. Todo llega al panel docente con notificación. «Saltar bloqueos» abre las unidades sin aprobar las anteriores (solo para probar). «Empezar de cero» borra la cuenta de prueba y todos sus datos.
+  - **Requisito:** en Supabase, *Authentication → Sign In / Providers → Allow anonymous sign-ins* activado. Si no lo está, el campus avisa y abre la vista rápida (que no guarda).
+- **Examen blindado** (configurable por examen):
+  - Al salir del examen (otra pestaña, aplicación o ventana) las preguntas se ocultan hasta volver, y se registra cuánto tiempo estuvo afuera.
+  - Tiempo máximo fuera: al superarlo se entrega solo (0 = tolerancia cero).
+  - Ventana maximizada obligatoria: si se achica la ventana o se divide la pantalla (por ejemplo, para tener una IA al lado) el examen se bloquea hasta maximizarla. Solo en computadoras.
+  - Se registra si hay varias pantallas conectadas (Chrome/Edge).
+  - Límite honesto: ningún navegador puede impedir que alguien consulte un celular u otra computadora.
 
 ## Vista previa sin Supabase
 
