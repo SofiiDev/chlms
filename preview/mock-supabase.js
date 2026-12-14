@@ -238,7 +238,7 @@ export function createClient(_url,_key,opts){
      onAuthStateChange(cb){setTimeout(()=>cb('INITIAL_SESSION',{user:{id:me.id,email:me.email}}),0);return {data:{subscription:{unsubscribe(){}}}}},
      async signOut(o){if(store){who=null;localStorage.removeItem('mock-'+store);return ok(null)}location.search='';return ok(null)},
      async getSession(){return ok({session:session()})},
-     async signInAnonymously(){who={id:'anon-'+crypto.randomUUID().slice(0,8),anon:true};if(store)localStorage.setItem('mock-'+store,JSON.stringify(who));return ok({session:session(),user:session().user})},
+     async signInAnonymously(){if(localStorage.getItem('mock-anon-off'))return {data:{session:null,user:null},error:{message:'Anonymous sign-ins are disabled'}};who={id:'anon-'+crypto.randomUUID().slice(0,8),anon:true};if(store)localStorage.setItem('mock-'+store,JSON.stringify(who));return ok({session:session(),user:session().user})},
      async signInWithPassword(){return ok(null)},async signUp(){return ok({session:null})}
    },
    channel(){const ch={on(_e,f,cb){ch.cb=p=>{if(p.table===f.table&&(f.table!=='notifications'||p.new.user_id===who?.id))cb(p)};listeners.push(ch.cb);return ch},subscribe(){return ch}};return ch},

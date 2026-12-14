@@ -14,7 +14,7 @@ import {startNotifications,stopNotifications} from './notifications.js';
 
 const mainDb=createClient(CAMPUS_URL,CAMPUS_KEY);
 // db y user cambian mientras el docente usa el "alumno de prueba" (una cuenta anónima real).
-let db=mainDb,testDb=null,teacherUser=null,testCourse=null,teacherName=null,skipLocks=false;
+let db=mainDb,testDb=null,teacherUser=null,testCourse=null,teacherName=null,skipLocks=false,testError=null;
 const app=document.querySelector('#app');
 const logout=document.querySelector('#logout');
 let user,courseId,tab='Contenido',version=0;
@@ -107,9 +107,10 @@ async function startTestStudent(c){
  if(!session){
    const {data,error}=await t.auth.signInAnonymously({options:{data:{name:testName}}});
    if(error){
-     message(/anonymous|disabled|not enabled/i.test(error.message)?'Para entregar como alumno real, activá en Supabase: Authentication → Sign In / Providers → «Allow anonymous sign-ins». Mientras tanto abrí la vista simulada (no guarda).':error.message);
+     testError=/anonymous|disabled|not enabled/i.test(error.message)?'disabled':error.message;
      return changeCourse(c.id,true);
    }
+   testError=null;
    session=data.session;
    await read(mainDb.rpc('claim_test_student',{cid:c.id,sid:session.user.id}));
  }
@@ -324,7 +325,8 @@ function countdown(due,label){
 async function examView(ctx,a,saved,review){
  const {teacher,preview,course}=ctx,pass=course.passing_score??60;
  if(saved&&!teacher){
-   const c=card(el('h3','Examen entregado'),el('strong',saved.grade+' / 100',saved.grade>=pass?'grade-badge pass':'grade-badge fail'),el('p',saved.feedback));
+   const c=card(el('h3',preview?'Examen de prueba (no enviado)':'Examen entregado'),el('strong',saved.grade+' / 100',saved.grade>=pass?'grade-badge pass':'grade-badge fail'),el('p',saved.feedback));
+   if(preview)c.append(el('p','⚠ Vista rápida: este resultado no se guardó ni le llegó al docente.','muted'));
    if(saved.grade<pass&&review){const r=reviewLink(review);r.hidden=false;c.append(r)}
    return c;
  }
@@ -335,7 +337,7 @@ async function examView(ctx,a,saved,review){
    lastResult={id:a.id,result:r};
    if(preview){preview.completed.add(a.id);preview.scores.set(a.id,r.score);preview.answers.set(a.id,{activity_id:a.id,title:a.title,grade:r.score,feedback:r.feedback.filter(f=>f.ok).length+' de '+r.feedback.length+' correctas.',submitted_at:new Date().toISOString(),answer:'Examen'})}
    if(!teacher)return render();
-   const res=card(el('h3','Resultado de prueba · '+r.score+' / 100'));
+   const res=card(el('h3','Resultado de prueba · '+r.score+' / 100'),el('p','⚠ Esto fue una prueba: no se envió al docente ni quedó registrado.','muted'));
    const list=el('ol',null,'feedback-list');
    r.feedback.forEach((f,i)=>{const li=el('li',null,f.ok?'ok':'review');li.style.setProperty('--i',i);li.append(el('span',f.ok?'✓':'✗','mark'),el('p',f.text||''));list.append(li)});
    res.append(list,btn('Probar de nuevo',()=>render()));holder.replaceChildren(res);
@@ -541,7 +543,18 @@ async function classroom(id){
  const s=box();
  if(testCourse)s.append(modeRibbon());
  s.append(tools,hero);
- if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «🧪 Alumno de prueba».','preview-note'));
+ if(preview&&testError){
+   const warn=card(el('h3','⚠ El alumno de prueba no se pudo crear'),
+     el('p',testError==='disabled'?'Supabase tiene desactivado el inicio de sesión anónimo, que es lo que usa el alumno de prueba. Por eso estás en la Vista rápida: lo que entregues o rindas acá NO se guarda y NO le llega al docente (ni la nota, ni las advertencias, ni las métricas).':'Supabase respondió: '+testError+'. Estás en la Vista rápida: lo que entregues acá NO se guarda ni le llega al docente.'));
+   if(testError==='disabled'){
+     const steps=el('ol');
+     for(const t of ['Abrí el panel de Supabase de tu proyecto.','Andá a Authentication → Sign In / Providers.','Activá «Allow anonymous sign-ins» y tocá Save.','Volvé acá y tocá «Reintentar».'])steps.append(el('li',t));
+     warn.append(steps);
+   }
+   warn.append(btn('↻ Reintentar alumno de prueba',()=>startTestStudent({id}),'primary'),
+     el('small','Alternativa: creá otra cuenta con otro correo en una ventana de incógnito, inscribila en el curso y rendí desde ahí.','muted'));
+   warn.classList.add('test-unavailable');s.append(warn);
+ }else if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «🧪 Alumno de prueba».','preview-note'));
  const unread=await unreadCount(ctx).catch(()=>0);
  const tabs=el('nav',null,'tabs');tabs.setAttribute('aria-label','Secciones del aula');
  for(const label of ['Contenido','Calendario','Calificaciones','Foro','Mensajes']){

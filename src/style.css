@@ -424,3 +424,5 @@ body[data-mode=preview] .course-hero{background:linear-gradient(110deg,#3e4a45,#
 .exam-shield-icon{font-size:3rem}
 .exam-shield .primary{margin-top:12px;min-height:46px;padding-inline:28px}
 .mode-ribbon .ribbon-ghost[aria-pressed=true]{background:#fff3;border-color:#fff}
+.test-unavailable{border:2px solid #e0b44a;background:#fff9e8}
+.test-unavailable h3{color:#7a5a10}.test-unavailable ol{margin:8px 0 14px;padding-left:22px;display:grid;gap:4px}
