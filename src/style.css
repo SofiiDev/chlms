@@ -489,9 +489,13 @@ body[data-mode=test] .course-hero.with-cover{background:linear-gradient(110deg,#
 .intro-empty{margin:0}
 @media(max-width:820px){
  .intro-dialog{width:100vw;height:100dvh;max-width:none;border-radius:0}
- .intro-grid{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;overflow:auto}
- .intro-stage{min-height:56dvh}
+ .intro-grid{display:block;overflow:auto;-webkit-overflow-scrolling:touch}
+ .intro-stage{min-height:0;padding:10px}
+ .intro-screen{display:block}
+ .intro-frame.video{width:100%;height:auto;max-height:none;aspect-ratio:16/9}
+ .intro-frame.doc{height:62dvh}
  .intro-info{border-left:none;overflow:visible}
+ .intro-cta{position:static;background:none}
  .intro-head{padding:20px 64px 16px 18px}.intro-head.with-cover{min-height:120px}
 }
 .intro-editor{background:#fafcf8}.intro-editor .thumb{max-width:220px;border-radius:10px}
