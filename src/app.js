@@ -29,6 +29,7 @@ function changeCourse(id,asStudent=false){
 /* ---------- Presentación del curso (portada, video y archivo, visibles en el catálogo) ---------- */
 const showcase=path=>path?db.storage.from('course-showcase').getPublicUrl(path).data.publicUrl:null;
 const hasIntro=c=>!!(c.intro_video||c.intro_file||c.intro_body);
+const canEditIntro=c=>c.owner_id===(teacherUser||user)?.id;
 function presentation(c,action){
  const wrap=el('article',null,'course-intro');
  if(c.cover_path){const img=el('img',null,'intro-cover');img.src=showcase(c.cover_path);img.alt='Portada de '+c.title;wrap.append(img)}
@@ -45,6 +46,9 @@ function presentation(c,action){
    if(ext==='pdf'){const f=el('iframe',null,'intro-doc');f.src=url+'#view=FitH';f.title=name;wrap.append(f)}
    else if(['ppt','pptx'].includes(ext)){const f=el('iframe',null,'intro-doc');f.src='https://view.officeapps.live.com/op/embed.aspx?src='+encodeURIComponent(url);f.title=name;wrap.append(f)}
    const link=el('a','📎 Descargar «'+name+'»','attachment');link.href=url;link.target='_blank';link.rel='noopener';wrap.append(link);
+ }
+ if(!hasIntro(c)){
+   wrap.append(el('p',canEditIntro(c)?'Todavía no agregaste video, texto ni archivo de presentación. Hacelo en el aula → «⚙ Configurar curso» → «Portada y presentación».':'Este curso todavía no tiene una presentación más detallada.','muted intro-empty'));
  }
  if(action)wrap.append(action);
  return wrap;
@@ -96,6 +100,7 @@ function courseForm(course){
    field('intro_body','Texto de presentación: objetivos, a quién está dirigido, duración…','textarea',course?.intro_body||'',{required:false,maxLength:8000}));
  if(course?.intro_file)intro.append(field('drop_file','Quitar «'+(course.intro_file_name||'presentación')+'»','checkbox',false));
  intro.append(field('intro_file',course?.intro_file?'Reemplazar presentación (PDF o PowerPoint, hasta 30 MB)':'Presentación en PDF o PowerPoint (opcional, hasta 30 MB)','file','',{accept:'.pdf,.ppt,.pptx',required:false}));
+ if(course)intro.append(btn('👁 Ver cómo queda la presentación',()=>showPresentation(course),'link-button'));
  return form('',[...fields,intro],course?'Guardar cambios':'Crear curso',async v=>{
    let video=null;
    if(v.intro_video?.trim()){const ref=parseResource(v.intro_video.trim());if(ref.resource_provider!=='youtube')throw Error('El video de presentación tiene que ser un enlace de YouTube.');video=ref.resource_id}
@@ -226,7 +231,7 @@ async function catalog(){
      const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
      const links=el('div',null,'course-actions');
      links.append(btn(own?'Abrir aula':'Inscribirme',async()=>{if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)}));
-     if(hasIntro(c))links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(own?'Abrir aula':'Inscribirme',async()=>{document.querySelector('.intro-dialog')?.close();if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)},'primary'))));
+     links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(own?'Abrir aula':'Inscribirme',async()=>{document.querySelector('.intro-dialog')?.close();if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)},'primary'))));
      if(c.owner_id===user.id)links.append(btn('🧪 Probar como alumno',()=>startTestStudent(c),'test-button'));
      const tile=card(cover(c),info,links);tile.classList.add('course-tile');grid.append(tile);
    }
@@ -673,8 +678,8 @@ async function classroom(id){
  const eyebrow={teacher:'👩‍🏫 Aula docente · estás editando el curso',test:'🧪 Vista de alumno de prueba',preview:'👁 Vista rápida de alumno · no guarda',student:'Mi aula'}[mode];
  const hero=box(el('small',eyebrow),el('h1',c.title),el('p',c.summary));hero.className='course-hero';
  if(c.cover_path){hero.classList.add('with-cover');hero.style.setProperty('--cover','url("'+showcase(c.cover_path)+'")')}
- if(hasIntro(c))hero.append(btn('▶ Presentación del curso',()=>showPresentation(c),'intro-button'));
- else if(teacher)hero.append(el('small','Tip: agregá portada, video o presentación en «⚙ Configurar curso».','hero-tip'));
+ hero.append(btn('▶ Presentación del curso',()=>showPresentation(c),'intro-button'));
+ if(teacher&&!hasIntro(c))hero.append(el('small','Tip: agregá portada, video o presentación en «⚙ Configurar curso».','hero-tip'));
  const tools=el('nav',null,'room-tools');
  tools.append(btn('← Mis cursos',()=>changeCourse(leaveTest()&&null)));
  if(owner||testCourse)tools.append(viewSwitch(id,mode));
