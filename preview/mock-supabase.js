@@ -56,6 +56,7 @@ function visible(table,row){
    case 'messages':return row.student_id===uid()||teaches(row.course_id);
    case 'notifications':return row.user_id===uid();
    case 'email_prefs':return row.user_id===uid();
+   case 'certificates':return row.student_id===uid()||teaches(row.course_id);
    case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
    default:return true;
  }
@@ -211,6 +212,27 @@ const rpc={
    if(t)t.course_id=cid;else data.test_students.push({student_id:sid,course_id:cid,owner_id:uid()});
    save();return ok(null);
  },
+ issue_certificate({cid,display_name}){
+   data.certificates??=[];
+   if(!data.enrolments.some(e=>e.course_id===cid&&e.student_id===uid()))return fail('No estás inscripto en este curso.');
+   const had=data.certificates.find(c=>c.course_id===cid&&c.student_id===uid());if(had)return ok(had);
+   const course=data.courses.find(c=>c.id===cid),pass=course.passing_score??60,me=uid();
+   const acts=data.activities.filter(a=>a.course_id===cid&&(!a.available_at||Date.parse(a.available_at)<=Date.now()));
+   const graded=['exercise','practice','exam','assignment'];const avgs=[];
+   for(const m of [...new Set(acts.map(a=>a.module))]){
+     const list=acts.filter(a=>a.module===m);let marks=[];
+     for(const a of list){
+       const sub=data.submissions.find(x=>x.activity_id===a.id&&x.student_id===me),comp=data.completions.find(x=>x.activity_id===a.id&&x.student_id===me);
+       if(!sub&&!comp)return fail('Todavía no aprobaste el curso completo.');
+       if(graded.includes(a.kind)){if(sub&&sub.grade==null)return fail('Todavía no aprobaste el curso completo.');const v=sub?.grade??comp?.score;if(v!=null)marks.push(v)}
+     }
+     if(marks.length){const avg=Math.round(marks.reduce((t,x)=>t+x,0)/marks.length);if(avg<pass)return fail('Todavía no aprobaste el curso completo.');avgs.push(avg)}
+   }
+   if(!acts.length)return fail('Todavía no aprobaste el curso completo.');
+   const row={code:crypto.randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),course_id:cid,student_id:me,student_name:(display_name||'').trim()||'Estudiante',course_title:course.title,grade:avgs.length?Math.round(avgs.reduce((t,x)=>t+x,0)/avgs.length):100,issued_at:now()};
+   data.certificates.push(row);save();return ok(row);
+ },
+ verify_certificate({cert}){return ok((data.certificates||[]).filter(c=>c.code===String(cert).trim().toUpperCase()).map(({code,student_name,course_title,grade,issued_at})=>({code,student_name,course_title,grade,issued_at})))},
  reset_test_student({cid}){
    if(!teaches(cid))return fail('Permiso inválido');
    const gone=new Set((data.test_students||[]).filter(t=>t.owner_id===uid()).map(t=>t.student_id));

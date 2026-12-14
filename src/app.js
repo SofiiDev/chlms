@@ -11,6 +11,8 @@ import {chatView,closeChat,unreadCount} from './chat.js';
 import {youtubePlayer,filePlayer,watched} from './player.js';
 import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
+import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
+const certCode=new URLSearchParams(location.search).get('cert');
 
 const mainDb=createClient(CAMPUS_URL,CAMPUS_KEY);
 // db y user cambian mientras el docente usa el "alumno de prueba" (una cuenta anónima real).
@@ -701,6 +703,12 @@ async function content(ctx){
    drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
  }
  const layout=el('div',null,'room');layout.append(index,viewer);
+ // Certificado: cuando todas las unidades están aprobadas.
+ if(!teacher&&st.units.length&&st.units.every(u=>u.status==='approved')){
+   const cert=preview?null:await existingCertificate(db,c.id,user.id);
+   if(cert){const got=card(el('span','🎓','cert-card-icon'),el('h3','Tu certificado'),el('p','Aprobaste «'+c.title+'» con '+cert.grade+' / 100. Código '+cert.code+'.'),btn('Ver y descargar certificado',()=>showCertificate(cert),'primary'));got.classList.add('cert-card');wrap.append(got)}
+   else wrap.append(certificateCard(ctx,st,answers.find(x=>x.student_name)?.student_name||user.user_metadata?.full_name||''));
+ }
  const overview=await unitOverview(ctx,st,id=>open(id)).catch(()=>null);
  if(overview)wrap.append(overview);
  if(teacher)wrap.append(creator(builderCtx));
@@ -766,7 +774,7 @@ async function render(){
  const n=++version;logout.hidden=!user;
  if(!courseId)setMode('');
  try{
-   const screen=!user?login():courseId?await classroom(courseId):await catalog();
+   const screen=certCode?await verifyView(mainDb,certCode):!user?login():courseId?await classroom(courseId):await catalog();
    if(n===version)app.replaceChildren(screen);
  }catch(e){
    if(n===version){app.replaceChildren(btn('Volver al campus',()=>changeCourse(null)));message(e.message)}
