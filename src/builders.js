@@ -296,7 +296,7 @@ export function editor(ctx,a){
  return box(...parts);
 }
 
-export function creator(ctx){
+export function creator(ctx,{open=false}={}){
  const kinds=[['lesson','Lección o tarea con entrega'],['video','Video de YouTube o material de Drive'],['cards','Tarjetas de estudio con imágenes'],['exercise','Ejercicio interactivo'],['practice','Autoevaluación'],['exam','Examen con tiempo']];
  const choice=field('type','Formato','select','lesson',{choices:kinds});
  const panel=box(),select=choice.querySelector('select');
@@ -305,7 +305,7 @@ export function creator(ctx){
    panel.replaceChildren(k==='lesson'?activityForm(ctx):k==='video'?linkBuilder(ctx):k==='cards'?cardsBuilder(ctx):k==='exercise'?drillBuilder(ctx):testBuilder(ctx,k));
  }
  select.onchange=paint;paint();
- return fold('＋ Agregar actividad',box(choice,panel));
+ return open?box(choice,panel):fold('＋ Agregar actividad',box(choice,panel));
 }
 
 export {fileName};

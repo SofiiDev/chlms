@@ -144,3 +144,12 @@ Instalación (una vez):
 Consumo: `select action,count(*),sum(input_tokens),sum(output_tokens) from ai_requests group by 1;`
 
 En la vista previa (`preview/`) el asistente responde con textos de ejemplo, sin llamar a Claude.
+
+## Edición del curso desde el recorrido (docente)
+
+Todo se edita desde el panel «Recorrido del curso»:
+
+- **✎ junto a cada unidad**: renombrar en el lugar (Enter o ✓ Guardar; Esc cancela). ↑ ↓ cambian el orden de las unidades.
+- **✎ junto a cada actividad**: abre la edición en el panel principal; «👁 Ver cómo queda» vuelve a la vista. También está el botón **✎ Editar** arriba de cada actividad.
+- **＋ Agregar actividad** al final de cada unidad: abre el formulario en el panel principal con la unidad ya elegida.
+- **＋ Nueva unidad** al final del recorrido: la crea vacía (solo la ve el docente hasta que tenga actividades) y abre directamente el formulario para su primera actividad. Una unidad vacía se puede quitar con ✕.

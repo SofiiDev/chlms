@@ -798,3 +798,24 @@ input[type=radio],input[type=checkbox]{flex:none}
 .bx-suggest-view{background:#fbfaff;border-radius:8px;padding:6px 10px;max-height:420px;overflow:auto}
 .bx-suggest-bar{display:flex;flex-wrap:wrap;gap:8px}
 .bx-suggest-bar button{min-height:44px}
+
+/* ---------- Edición docente desde el recorrido ---------- */
+.outline .unit>summary .unit-name{flex:1;min-width:0}
+.unit-tools{display:inline-flex;gap:2px;flex:none}
+.unit>summary:hover .step-move,.unit>summary:focus-within .step-move{opacity:1;border-color:#c7d6c5}
+.step-row:focus-within .step-move{opacity:1}
+.unit-edit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 8px}
+.unit-edit input{flex:1 1 140px;min-width:0;min-height:40px}
+.unit-edit button{min-height:40px}
+.step.add-step,.step.add-unit{color:#1f6f5c;font-weight:600;border:1px dashed #9fc2b4;background:transparent;margin-top:4px}
+.step.add-step:hover,.step.add-unit:hover{background:#eef6f1}
+.step.add-step[aria-current]{background:#e3f1ea;border-style:solid}
+.new-unit{margin-top:10px;padding-top:10px;border-top:1px solid #dbe5dc}
+.edit-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.edit-top .eyebrow{margin:0}
+.edit-top button{min-height:40px}
+.edit-bottom{margin-top:16px}
+@media (max-width:760px){.unit-tools .step-move{min-width:40px;min-height:40px}}
+.bx-ai[hidden]{display:none}
+.unit-tools .step-move{opacity:.75}
+.outline .unit>summary[hidden]{display:none}
