@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` y luego `supabase/migrations/002_learning.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -35,4 +35,8 @@ Con k6 instalado y las dos variables públicas de Supabase configuradas, ejecut�
 
 ## Alcance pendiente
 
-Para extender esta edición hacia Moodle quedan cuestionarios con banco de preguntas e intentos, archivos privados, grupos y cohortes, certificados, rúbricas, calendario, avisos, seguimiento de finalización, reportes, copias de cursos, SCORM, LTI y administración avanzada. La versión inicial usa autoinscripción abierta dentro del campus.
+Para extender esta edición hacia Moodle quedan bancos reutilizables de preguntas, archivos adjuntos generales, grupos y cohortes, certificados, rúbricas, calendario, avisos, reportes, copias de cursos, SCORM, LTI y administración avanzada. La versión inicial usa autoinscripción abierta dentro del campus.
+
+## Aula y seguimiento
+
+Cada unidad tiene un índice navegable. Las lecturas y videos se marcan como completados. Las tareas y evaluaciones cuentan al entregarse. Los exámenes se corrigen en el servidor y admiten un intento. Las autoevaluaciones y ejercicios permiten repetir y conservan el mejor puntaje. La vista docente permite probar las preguntas sin registrar entregas. Los videos MP4 y WebM de hasta 50 MiB se guardan en el bucket privado course-videos y se reproducen mediante enlaces temporales.

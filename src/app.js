@@ -27,7 +27,7 @@ function form(title,fields,label,save){
 }
 function fold(label,child){const d=el('details');d.append(el('summary',label),child);return d}
 function card(...nodes){const c=box(...nodes);c.className='card';return c}
-function changeCourse(id){courseId=id;tab='Contenido';return render()}
+function changeCourse(id){activeActivity=null;lastResult=null;courseId=id;tab='Contenido';return render()}
 document.querySelector('#brand').onclick=e=>{e.preventDefault();changeCourse(null)};
 logout.onclick=()=>action(async()=>{await read(db.auth.signOut());courseId=null},logout);
 function login(register = false, email = '') {
@@ -92,20 +92,168 @@ function submission(a,existing,course){
  if(a.due_at&&Date.parse(a.due_at)<Date.now())return el('p','Entrega cerrada.');
  return fold('Responder tarea',form('',[nameField(),field('answer','Tu respuesta','textarea','',{maxLength:20000})],'Enviar entrega',async v=>{await read(db.from('submissions').insert({...v,activity_id:a.id}));await render()}))
 }
-async function content(c,teacher){
- const args=[read(db.from('activities').select('*').eq('course_id',c.id).order('created_at'))];
- if(!teacher)args.push(read(db.from('submissions').select('*,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id)));
- const [items,answers=[]]=await Promise.all(args),s=box();
- if(teacher)s.append(fold('Agregar actividad',activityForm(c)));
- if(!items.length)s.append(el('p','Esta aula todavía no tiene actividades.'));
- for(const module of new Set(items.map(x=>x.module))){
- s.append(el('h2',module));for(const a of items.filter(x=>x.module===module)){
- const n=card(el('small',a.kind==='lesson'?'Lección':'Tarea'),el('h3',a.title),el('p',a.body));
- if(a.due_at)n.append(el('small','Cierre · '+new Date(a.due_at).toLocaleString('es-AR')));
- if(teacher)n.append(fold('Editar actividad',activityForm(c,a)));
- else if(a.kind==='assignment')n.append(submission(a,answers.find(x=>x.activity_id===a.id),c));s.append(n)
- }}return s
+const labels = {lesson:'Lección', assignment:'Tarea', video:'Video', exam:'Examen', practice:'Autoevaluación', exercise:'Ejercicio'};
+const symbols = {lesson:'▤', assignment:'✎', video:'▷', exam:'▦', practice:'◉', exercise:'◇'};
+const videoStore = db.storage.from('course-videos');
+let activeActivity = null;
+let lastResult = null;
+
+function testBuilder(c, mode, unit) {
+ const group = box();
+ let count = 0;
+ function addQuestion() {
+   if (count >= 30) return;
+   const i = count++;
+   group.append(card(el('h3','Pregunta '+count),
+     field('prompt'+i,'Enunciado'),field('options'+i,'Opciones (una por línea)','textarea'),
+     field('correct'+i,'Número de la opción correcta','number','1',{min:1,max:8}),
+     field('explanation'+i,'Explicación para la devolución','textarea')));
+ }
+ addQuestion();
+ return form('',[field('unit','Unidad','text',unit),field('title','Título','text','',{maxLength:160}),
+   field('body','Instrucciones','textarea'),group,btn('Agregar pregunta',addQuestion)],'Publicar '+labels[mode].toLowerCase(),async v=>{
+   const items=Array.from({length:count},(_,i)=>{
+     const options=v['options'+i].split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+     const correct=Number(v['correct'+i])-1;
+     if(options.length<2 || options.length>8 || correct>=options.length) throw Error('Revisá las opciones de la pregunta '+(i+1)+'. Se admiten entre 2 y 8.');
+     return {prompt:v['prompt'+i],options,correct,explanation:v['explanation'+i]};
+   });
+   activeActivity=await read(db.rpc('publish_test',{cid:c.id,unit_name:v.unit,heading:v.title,instructions:v.body,mode,items}));
+   await render();
+ });
 }
+
+function videoBuilder(c,unit) {
+ const file=field('file','Archivo MP4 o WebM (hasta 50 MiB)','file');
+ file.querySelector('input').accept='video/mp4,video/webm';
+ const state=el('p');state.setAttribute('role','status');
+ return form('',[field('unit','Unidad','text',unit),field('heading','Título','text','',{maxLength:160}),field('body','Descripción','textarea'),file,state],'Subir video',async v=>{
+   const video=v.file;
+   if(!['video/webm','video/mp4'].includes(video.type)||video.size>52428800)throw Error('Elegí un archivo MP4 o WebM de hasta 50 MiB.');
+   const path=c.id+'/'+crypto.randomUUID()+(video.type==='video/mp4'?'.mp4':'.webm');
+   state.textContent='Subiendo video…';
+   try {
+     await read(videoStore.upload(path,video,{contentType:video.type}));
+     const row=await read(db.from('activities').insert({course_id:c.id,kind:'video',module:v.unit,title:v.heading,body:v.body,video_path:path}).select('id').single());
+     activeActivity=row.id;
+   } catch(e) {state.textContent='No se pudo publicar el video.';throw e}
+   await render();
+ });
+}
+
+function creator(c,unit) {
+ const choice=field('type','Formato','select','lesson',{choices:Object.entries(labels).filter(([key])=>key!=='assignment').map(([key,name])=>[key,key==='lesson'?'Lección o tarea':name])});
+ const panel=box();
+ const select=choice.querySelector('select');
+ function paint(){const kind=select.value;panel.replaceChildren(kind==='lesson'?activityForm(c):kind==='video'?videoBuilder(c,unit):testBuilder(c,kind,unit))}
+ select.onchange=paint;paint();
+ return fold('Agregar actividad',box(choice,panel));
+}
+
+function guidedExercise(a,teacher) {
+ const area=card(), questions=a.questions;
+ let position=0, responses=[];
+ function draw(){
+   const question=questions[position];
+   area.replaceChildren(el('small','Paso '+(position+1)+' de '+questions.length),el('h3',question.prompt));
+   for(const [index,option] of question.options.entries()){
+     const choice=btn(option,async()=>{
+       responses[position]=index;
+       if(position+1<questions.length){position++;draw();return}
+       const r=await read(db.rpc('evaluate_test',{aid:a.id,responses,display_name:'Práctica'}));
+       lastResult={id:a.id,result:r};
+       if(teacher)result(r);else await render();
+     });
+     choice.className='exercise-choice';area.append(choice);
+   }
+ }
+ function result(r){
+   area.replaceChildren(el('h3','Resultado · '+r.score+' / 100'));
+   r.feedback.forEach((item,i)=>area.append(el('p',questions[i].prompt),el('strong',item.ok?'Correcto':'Para revisar'),el('p',item.text)));
+   area.append(btn('Volver a practicar',()=>{lastResult=null;position=0;responses=[];draw()}));
+ }
+ area.setAttribute('aria-live','polite');
+ if(lastResult?.id===a.id)result(lastResult.result);else draw();
+ return area;
+}
+
+function attempt(a,teacher,saved) {
+ const exam=a.kind==='exam';
+ if(exam && saved && !teacher) return card(el('h3','Examen entregado'),el('strong',saved.grade+' / 100'),el('p',saved.feedback));
+ const questions=a.questions || [];
+ const fields=exam&&!teacher?[nameField()]:[];
+ for(const [i,q] of questions.entries()) {
+   const group=el('fieldset');group.append(el('legend',(i+1)+'. '+q.prompt));
+   q.options.forEach((option,index)=>{
+     const label=el('label',null,'option'),input=el('input');
+     input.type='radio';input.name='q'+i;input.value=index;input.required=true;
+     label.append(input,document.createTextNode(option));group.append(label);
+   });
+   fields.push(group);
+ }
+ const result=box();result.setAttribute('aria-live','polite');
+ const show=(r)=>{
+   result.replaceChildren(el('h3',r.score+' / 100'));
+   r.feedback.forEach((item,i)=>result.append(el('p',(i+1)+'. '+(item.ok?'Correcta. ':'Para revisar. ')+(item.text||''))));
+ };
+ if(lastResult?.id===a.id)show(lastResult.result);
+ const f=form('',fields,exam?'Entregar examen':'Comprobar respuestas',async v=>{
+   const r=await read(db.rpc('evaluate_test',{aid:a.id,responses:questions.map((_,i)=>Number(v['q'+i])),display_name:v.student_name||'Práctica'}));
+   lastResult={id:a.id,result:r};
+   if(teacher)show(r);else await render();
+ });
+ return box(teacher?el('small','Vista docente · La práctica no registra una nota personal.'):el('small',exam?'Un intento · Calificación automática':'Práctica repetible · Conservás tu mejor puntaje'),f,result);
+}
+
+async function content(c,teacher) {
+ const [items,answers,records]=await Promise.all([
+   read(db.from('activities').select('*').eq('course_id',c.id).order('created_at').order('id')),
+   teacher?[]:read(db.from('submissions').select('*,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id)),
+   teacher?[]:read(db.from('completions').select('activity_id,score,activities!inner(course_id)').eq('student_id',user.id).eq('activities.course_id',c.id))
+ ]);
+ const completed=new Set([...answers,...records].map(x=>x.activity_id));
+ const units=[...new Set(items.map(a=>a.module))];
+ const a=items.find(row=>row.id===activeActivity)||items.find(row=>!completed.has(row.id))||items[0];
+ const wrap=box(), layout=el('div',null,'room'),index=el('aside',null,'outline'),viewer=el('article',null,'reader');
+ if(!a){if(teacher)wrap.append(creator(c,'Unidad 1'));wrap.append(el('p','Esta aula todavía no tiene actividades.'));return wrap}
+ activeActivity=a.id;
+ const ordered=units.flatMap(unit=>items.filter(row=>row.module===unit)),pos=ordered.indexOf(a);
+ async function open(id){activeActivity=id;lastResult=null;await render();document.querySelector('.reader h2')?.focus()}
+ index.append(el('h3','Recorrido del curso'));
+ if(!teacher){const pct=Math.round(100*completed.size/items.length);const p=el('progress');p.max=items.length;p.value=completed.size;p.setAttribute('aria-label','Progreso del curso');
+ index.append(el('strong',pct+' % completado'),p,el('small',completed.size+' de '+items.length+' actividades'))}
+ else index.append(el('small',units.length+' unidades · '+items.length+' actividades'));
+ for(const unit of units){
+   const group=el('details');group.open=unit===a.module;
+   group.append(el('summary',unit));
+   for(const row of items.filter(x=>x.module===unit)){
+     const b=btn('',()=>open(row.id));b.className='step';b.append(el('span',completed.has(row.id)?'✓':symbols[row.kind]),el('span',row.title));
+     b.setAttribute('aria-label',row.title+(completed.has(row.id)?', completada':''));
+     if(row.id===a.id)b.setAttribute('aria-current','step');group.append(b);
+   }index.append(group)
+ }
+ viewer.append(el('small',a.module+'  /  '+labels[a.kind],'eyebrow'));
+ const heading=el('h2',a.title);heading.tabIndex=-1;viewer.append(heading,el('p',a.body,'activity-body'));
+ if(a.due_at)viewer.append(el('small','Cierre · '+new Date(a.due_at).toLocaleString('es-AR')));
+ if(a.kind==='video'){
+   const player=el('video');player.controls=true;player.preload='metadata';player.setAttribute('aria-label',a.title);
+   const {signedUrl}=await read(videoStore.createSignedUrl(a.video_path,14400));player.src=signedUrl;viewer.append(player)
+ }
+ const saved=answers.find(x=>x.activity_id===a.id);
+ if(a.kind==='exercise')viewer.append(guidedExercise(a,teacher));
+ if(['exam','practice'].includes(a.kind))viewer.append(attempt(a,teacher,saved));
+ if(a.kind==='assignment'&&!teacher)viewer.append(submission(a,saved,c));
+ if(!teacher && ['lesson','video'].includes(a.kind)){
+   if(completed.has(a.id))viewer.append(el('strong','✓ Completada'));
+   else viewer.append(btn('Marcar como completada',async()=>{await read(db.from('completions').insert({activity_id:a.id}));activeActivity=a.id;await render()}))
+ }
+ if(teacher)viewer.append(fold('Editar contenido',activityForm(c,a)));
+ const nav=el('nav',null,'lesson-nav');nav.setAttribute('aria-label','Navegación de actividades');
+ if(pos>0)nav.append(btn('← Anterior',()=>open(ordered[pos-1].id)));
+ if(pos<ordered.length-1)nav.append(btn('Siguiente →',()=>open(ordered[pos+1].id)));
+ viewer.append(nav);layout.append(index,viewer);if(teacher)wrap.append(creator(c,a.module));wrap.append(layout);return wrap;
+}
+
 async function grades(c,teacher){
  let q=db.from('submissions').select('*,activities!inner(title,course_id)').eq('activities.course_id',c.id).order('activity_id').order('student_id');
  if(!teacher)q=q.eq('student_id',user.id);
@@ -128,7 +276,7 @@ async function discussion(c){
 }
 async function classroom(id){
  const c=await read(db.from('courses').select('*').eq('id',id).single()),teacher=c.owner_id===user.id;
- const s=box(btn('← Mis cursos',()=>changeCourse(null)),el('h1',c.title),el('p',c.summary));
+ const hero=box(el('small',teacher?'Aula docente':'Mi aula'),el('h1',c.title),el('p',c.summary));hero.className='course-hero';const s=box(btn('← Mis cursos',()=>changeCourse(null)),hero);
  if(teacher)s.append(fold('Editar curso',courseForm(c)));
  const tabs=el('nav',null,'tabs');for(const label of ['Contenido','Foro','Calificaciones']){const b=btn(label,()=>{tab=label;return render()});b.setAttribute('aria-pressed',String(tab===label));tabs.append(b)}
  s.append(tabs,await (tab==='Contenido'?content(c,teacher):tab==='Foro'?discussion(c):grades(c,teacher)));return s
