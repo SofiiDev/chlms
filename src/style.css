@@ -1016,3 +1016,47 @@ body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(button:hov
 .outline .unit>summary:has(.unit-manage) .unit-name{flex:1 1 100px;overflow-wrap:anywhere}
 .unit-activity{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid #dce6df;padding:12px 0;overflow-wrap:anywhere}
 .unit-activity span{flex:1 1 150px;min-width:0}
+/* El docente escribe sobre las mismas fichas que aparecen en la práctica. */
+.da-board{padding:clamp(12px,2vw,22px);container-type:inline-size}
+.da-board[hidden],.da-board [hidden]{display:none}
+.da-board .muted{font-size:.92rem;margin:10px 0 18px}
+.da-rows{display:grid;gap:14px}
+.da-board textarea.drill-tile{display:block;width:100%;min-width:0;min-height:50px;max-height:220px;field-sizing:content;resize:vertical;cursor:text;line-height:1.4;margin:0;font:inherit;font-weight:600;padding:10px;transition:border-color .15s}
+.da-board textarea.drill-tile:hover{transform:none}
+.da-board textarea.drill-tile:focus{outline:2px solid #477954;outline-offset:1px}
+.da-board textarea::placeholder{font-weight:400;color:#66776e}
+.da-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 32px;align-items:start;gap:10px}
+.da-pair>strong{font-size:.84rem;margin-bottom:6px}
+.da-pair .tile-image{max-width:100%;max-height:95px;object-fit:contain;margin:0 auto 6px}
+.da-pair>section{min-width:0}
+.da-control{padding:5px 8px;font-size:.88rem;min-width:30px;min-height:32px;color:#30594a;background:#ffffffb0;border-color:#c7d8ca}
+.da-control:disabled,.da-actions button:disabled{opacity:.42;cursor:default}
+.da-pair section button{margin:6px 4px 0 0;font-size:.78rem}
+.da-actions{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px}
+.da-test{background:#3d328a;color:white;border-color:#3d328a;font-weight:650}
+.da-board .slot{gap:6px}
+.da-grip{font-size:1.5rem;cursor:grab;color:#406652;user-select:none}
+.da-sentence{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+.da-sentence textarea{flex:1 1 115px}
+.da-board .word-bank{margin-bottom:6px}
+.da-board .word-bank section{display:flex;gap:4px;align-items:center;flex:1 1 165px;min-width:0}
+.da-error{color:#962b1d;margin:10px 0 0}
+.da-error:empty{display:none}
+@container(max-width:390px){
+ .da-board .slot{display:grid;grid-template-columns:auto auto 1fr auto auto auto}
+ .da-board .slot textarea{grid-row:2;grid-column:1/-1}
+ .da-board .slot button:first-of-type{grid-column:4}
+ .da-board .sequence-slots{padding:6px}
+ .da-pair{gap:5px}
+ .da-sentence textarea{flex-basis:100%}
+ .da-board textarea.drill-tile{padding:7px;font-size:.88rem}
+}
+.da-gap{display:flex;flex:1 1 145px;align-items:center;min-width:0;gap:4px}
+.da-gap textarea{flex:1;min-width:0}
+.da-board .q-tiles{margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}
+.da-board .q-tile{min-width:0;align-content:start}
+.da-board .q-tile img{cursor:pointer}
+.da-board .q-tile input[type=radio]{z-index:1}
+.da-pick{font-size:.88rem;padding:10px 4px;background:#f2f7ee}
+.da-board .q-tile img[hidden]~.da-pick{padding:44px 6px;border-style:dashed}
+.da-board .phrase-card>.drill-head{margin-bottom:12px}

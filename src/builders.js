@@ -2,7 +2,8 @@
 // ctx = {db, course, items, unit, done(id)}  — done abre la actividad guardada (o ninguna) y vuelve a dibujar el aula.
 import {el,box,card,fold,btn,field,form,read,localInput,toIso,upload,signed,fileName,message} from './ui.js';
 import {parseResource,resourceLinks} from './resources.js';
-import {drillNames,shuffle} from './drills.js';
+import {drillNames} from './drills.js';
+import {drillEditor,exerciseMode} from './drill-editor.js';
 import {readable,unitOrder} from './progress.js';
 import {blockEditor,legacyBlocks,blocksText,newQuiz} from './blocks.js';
 import {QUIZ,toItem,fromItem} from './questions.js';
@@ -231,52 +232,42 @@ export function testBuilder(ctx,mode,a){
 
 /** Ejercicio interactivo nuevo o edición de sus fichas (a). */
 export function drillBuilder(ctx,a){
- const style=field('style','Dinámica','select',a?.exercise_mode||'pairs',{choices:[...Object.entries(drillNames),...(a?[]:[['quiz','Preguntas de opción múltiple']])]});
+ const style=field('style','Dinámica','select',exerciseMode(a)||'pairs',{choices:Object.entries(drillNames)});
  if(a)style.querySelector('select').disabled=true;
- const panel=box(),select=style.querySelector('select');
+ const panel=box(),select=style.querySelector('select'),drafts=new Map();
  function paint(prefill=[]){
    const mode=select.value;
-   if(mode==='quiz'){panel.replaceChildren(testBuilder(ctx,'exercise'));return}
-   const rows=box();let count=0;
-   function add(q={}){
-     if(count===8)return;
-     const i=count++,answer=q.options?.[q.correct]??'';
-     const fields=mode==='pairs'?[field('p'+i,'Concepto','text',q.prompt||''),field('img'+i,q.image?'Reemplazar imagen':'Imagen del concepto (opcional)','file','',{accept:imageTypes}),field('a'+i,'Significado','text',answer)]:
-       mode==='order'?[field('a'+i,'Paso '+count,'text',answer)]:
-       [field('p'+i,'Frase con ___ en el espacio a completar','text',q.prompt||''),field('a'+i,'Respuesta correcta','text',answer),field('other'+i,'Otras opciones (una por línea)','textarea',(q.options||[]).filter(o=>o!==answer).join('\n'))];
-     const row=box(...fields);row.className='drill-author-row';
-     if(q.image){const keep=el('input');keep.type='hidden';keep.name='keepimg'+i;keep.value=q.image;row.append(keep)}
-     rows.append(row);
-   }
-   if(prefill.length)prefill.forEach(q=>add(q));else{add();add()}
-   const label=mode==='order'?'Agregar paso':mode==='pairs'?'Agregar par':'Agregar frase';
-   const head=a?[el('p','Editá las fichas. Los cambios se aplican desde el próximo intento.','muted')]:(()=>{
-     const f=common(ctx,null,'exercise',{body:'Consigna'});
-     f[2].querySelector('textarea').value=mode==='pairs'?'Uní cada concepto con su significado.':mode==='order'?'Armá la secuencia en el orden correcto.':'Elegí la ficha que completa cada frase.';
-     return f;
-   })();
-   panel.replaceChildren(form('',[...head,rows,btn(label,()=>add())],a?'Guardar fichas':'Publicar ejercicio',async v=>{
-     const answers=Array.from({length:count},(_,i)=>(v['a'+i]||'').trim());
-     if(answers.some(x=>!x))throw Error('Completá todas las fichas.');
-     if(mode!=='blanks'&&new Set(answers).size!==count)throw Error('Cada ficha debe ser diferente.');
-     const choices=shuffle(answers),items=[];
-     for(const [i,answer] of answers.entries()){
-       const prompt=mode==='order'?'Paso '+(i+1):(v['p'+i]||'').trim();
-       if(mode==='blanks'&&!prompt.includes('___'))throw Error('Marcá el espacio con tres guiones bajos en cada frase.');
-       const options=mode==='blanks'?shuffle([...new Set([answer,...(v['other'+i]||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)])]):choices;
-       if(options.length<2||options.length>8)throw Error('Usá entre dos y ocho opciones distintas.');
-       const image=mode==='pairs'?(await imageOf(ctx,v['img'+i]))||v['keepimg'+i]||null:null;
-       items.push({prompt,options,correct:options.indexOf(answer),explanation:mode==='blanks'?prompt.replace('___',answer):answer,...(image?{image}:{})});
-     }
-     if(a){await read(ctx.db.rpc('update_test',{aid:a.id,items,style:mode}));message('Ejercicio actualizado.');return ctx.done(a.id)}
-     const id=await read(ctx.db.rpc('publish_drill',{cid:ctx.course.id,unit_name:v.module,heading:v.title,instructions:v.body,style:mode,items}));
+   if(drafts.has(mode)){panel.replaceChildren(drafts.get(mode));return}
+   const guided=['writing','pictures'].includes(mode);
+   const editor=drillEditor(ctx,mode,prefill);
+   const head=a?[]:common(ctx,null,'exercise',{body:'Consigna'});
+   if(!a){
+     head[2].querySelector('textarea').value=mode==='writing'?'Escribí las palabras que faltan.':mode==='pictures'?'Elegí la imagen correcta.':mode==='pairs'?'Uní cada concepto con su significado.':mode==='order'?'Armá la secuencia en el orden correcto.':'Elegí la ficha que completa cada frase.';
+     head.splice(3,0,editor.node);
+   }else head.push(editor.node);
+   const activity=form('',head,a?'Guardar fichas':'Publicar ejercicio',async v=>{
+     const items=await editor.value();
+     if(a){await read(ctx.db.rpc('update_test',{aid:a.id,items,style:guided?null:mode}));message('Ejercicio actualizado.');return ctx.done(a.id)}
+     const id=await read(ctx.db.rpc(guided?'publish_test':'publish_drill',{cid:ctx.course.id,unit_name:v.module,heading:v.title,instructions:v.body,...(guided?{mode:'exercise'}:{style:mode}),items}));
      const row=await rowFrom(ctx,v,'exercise',null);delete row.module;delete row.title;delete row.body;
      await read(ctx.db.from('activities').update(row).eq('id',id));
      return ctx.done(id);
-   }));
+   });
+   drafts.set(mode,activity);panel.replaceChildren(activity);
  }
- select.onchange=()=>paint();
- if(a){panel.append(el('p','Cargando fichas…','muted'));loadItems(ctx,a).then(list=>paint(list))}else paint();
+ select.onchange=()=>{
+   const title=panel.querySelector('[name=title]')?.value;
+   const unit=panel.querySelector('[name=module]')?.value;
+   paint();
+   for(const [key,value] of [['title',title],['module',unit]]){
+     const input=panel.querySelector('[name='+key+']');
+     if(input&&value)input.value=value;
+   }
+ };
+ if(a){
+   panel.append(el('p','Cargando fichas…','muted'));
+   loadItems(ctx,a).then(list=>paint(list)).catch(e=>panel.replaceChildren(el('p',e.message,'muted')));
+ }else paint();
  return box(style,panel);
 }
 
@@ -332,8 +323,9 @@ export function linkBuilder(ctx,a){
 /** Panel de edición completo de una actividad: datos, preguntas y eliminación. */
 export function editor(ctx,a){
  const base=a.resource_provider?linkBuilder(ctx,a):a.kind==='cards'?cardsBuilder(ctx,a):activityForm(ctx,a);
- const parts=[fold('Datos, fechas y adjuntos',base,true)];
- if(tests.includes(a.kind))parts.push(fold(a.exercise_mode?'Fichas del ejercicio':'Preguntas',a.exercise_mode?drillBuilder(ctx,a):testBuilder(ctx,a.kind,a)));
+ const mode=exerciseMode(a);
+ const parts=[fold('Datos, fechas y adjuntos',base,!mode)];
+ if(tests.includes(a.kind))parts.push(fold(mode?'Fichas del ejercicio':'Preguntas',mode?drillBuilder(ctx,a):testBuilder(ctx,a.kind,a),!!mode));
  const danger=card(el('p','Eliminar borra la actividad con sus entregas, notas e intentos. No se puede deshacer.','muted'),
    btn('Eliminar actividad',async()=>{
      if(prompt('Para confirmar, escribí ELIMINAR')!=='ELIMINAR')return;

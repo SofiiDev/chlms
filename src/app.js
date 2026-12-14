@@ -397,7 +397,7 @@ function quiz(ctx,a,images,review){
    saved:lastResult?.id===a.id?lastResult.result:null,
    onReset:()=>{lastResult=null},
    evaluate:async responses=>{
-     const r=await read(db.rpc('evaluate_test',{aid:a.id,responses,display_name:'Práctica'}));
+     const r=await evaluate(db,a.id,responses,'Práctica');
      lastResult={id:a.id,result:r};
      if(preview){preview.completed.add(a.id);preview.scores.set(a.id,Math.max(r.score,preview.scores.get(a.id)??0))}
      if(teacher)return r;

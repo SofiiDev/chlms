@@ -1,7 +1,8 @@
+import {answerField} from './questions.js';
 // Tablero de ejercicios interactivos: pares, secuencias y frases.
 // No depende de Supabase: recibe `check` y `complete` desde la app, así se puede probar aislado (ver preview/).
 
-export const drillNames={pairs:'Emparejar conceptos',order:'Ordenar pasos',blanks:'Completar frases'};
+export const drillNames={pairs:'Emparejar conceptos',order:'Ordenar pasos',blanks:'Completar con fichas',writing:'Escribir',pictures:'Elegir imágenes'};
 
 export function shuffle(values){
  const result=Array.from(values);
@@ -336,25 +337,34 @@ export function guidedQuiz(a,{evaluate,saved,onReset,review,images=new Map(),pas
    const question=questions[position],step=h('div','guided-step');
    fill.style.width=(100*position/questions.length)+'%';error.textContent='';
    step.append(h('small',null,'Paso '+(position+1)+' de '+questions.length));
-   const picture=images.get(question.image);
-   if(picture){const img=h('img','question-image');img.src=picture;img.alt='';step.append(img)}
    step.append(h('h3',null,question.prompt));
-   for(const [index,option] of question.options.entries()){
-     const choice=h('button','exercise-choice');choice.type='button';
-     choice.append(h('span','choice-key',String.fromCharCode(65+index)),h('span',null,option));
-     choice.onclick=async()=>{
-       if(busy)return;busy=true;
-       responses[position]=index;choice.classList.add('chosen');
-       try{
-         await wait(280);
-         if(position+1<questions.length){position++;draw();return}
-         fill.style.width='100%';
-         const r=await evaluate([...responses]);
-         if(r&&area.isConnected)result(r);
-       }catch(e){error.textContent=e.message||'No se pudo comprobar.';choice.classList.remove('chosen')}
-       finally{busy=false}
-     };
-     step.append(choice);
+   async function submit(value,choice){
+     if(busy)return;
+     if(value==null||(question.type==='fill'&&value.some(x=>!x))){error.textContent='Completá la respuesta para avanzar.';return}
+     busy=true;responses[position]=value;choice.classList.add('chosen');
+     try{
+       await wait(280);
+       if(position+1<questions.length){position++;draw();return}
+       fill.style.width='100%';
+       const r=await evaluate([...responses]);
+       if(r&&area.isConnected)result(r);
+     }catch(e){error.textContent=e.message||'No se pudo comprobar.';choice.classList.remove('chosen')}
+     finally{busy=false}
+   }
+   if(question.type==='fill'||question.option_images||question.type==='multi'){
+     const field=answerField(question,{images});
+     const next=h('button','primary',position+1===questions.length?'Comprobar':'Siguiente');
+     next.type='button';next.onclick=()=>submit(field.get(),next);
+     field.node.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click()}};
+     step.append(field.node,next);
+   }else{
+     const picture=images.get(question.image);
+     if(picture){const img=h('img','question-image');img.src=picture;img.alt='';step.append(img)}
+     for(const [index,option] of question.options.entries()){
+       const choice=h('button','exercise-choice');choice.type='button';
+       choice.append(h('span','choice-key',String.fromCharCode(65+index)),h('span',null,option));
+       choice.onclick=()=>submit(index,choice);step.append(choice);
+     }
    }
    area.replaceChildren(meter,step,error);
  }
