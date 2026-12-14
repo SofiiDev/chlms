@@ -1,0 +1,171 @@
+// Panel de calificaciones: libreta del docente, cola de corrección y boletín del estudiante.
+// ctx = {db, user, course, teacher, preview, items, open(id), chat(studentId), record, answers}
+import {el,box,card,fold,btn,field,form,read,dateTime,signed,fileName,message} from './ui.js';
+import {gradable,standing,statusText,unitOrder} from './progress.js';
+import {labels} from './builders.js';
+
+async function all(make){
+ const out=[];
+ for(let from=0;;from+=1000){const rows=await read(make().range(from,from+999));out.push(...rows);if(rows.length<1000)return out}
+}
+const tone=(score,pass)=>score==null?'pending':score>=pass?'pass':'fail';
+function scoreCell(score,pass,text){return el('span',text??(score==null?'—':String(score)),'score '+(score==null&&text==null?'none':tone(score,pass)))}
+function ring(value,label){
+ const r=el('div',null,'score-ring');r.style.setProperty('--p',value??0);
+ r.append(el('strong',value==null?'—':String(value),'score-value'),el('small',label));return r;
+}
+function chip(status){return el('span',statusText[status],'status-chip '+status)}
+
+export async function gradesView(ctx){
+ return ctx.teacher?teacherBook(ctx):studentReport(ctx);
+}
+
+// ---------- Estudiante ----------
+function studentReport(ctx){
+ const {course,items,record,answers}=ctx,st=standing(course,items,record,{pendingPasses:!!ctx.preview});
+ const wrap=box();
+ const head=card();head.classList.add('report-head');
+ const approved=st.units.filter(u=>u.status==='approved').length;
+ head.append(ring(st.overall,'promedio'),box(el('h3','Tu avance en el curso'),
+   el('p',approved+' de '+st.units.length+' unidades aprobadas · Nota mínima para aprobar: '+st.pass),
+   el('p',course.sequential?'Las unidades se habilitan al aprobar la anterior.':'Podés recorrer las unidades en cualquier orden.','muted')));
+ wrap.append(head);
+ for(const u of st.units){
+   const c=card();c.classList.add('unit-report',u.status);
+   const top=el('div',null,'unit-top');top.append(el('h3',u.name),chip(u.status));
+   const bar=el('div',null,'drill-meter');const fill=el('span');fill.style.width=(u.total?100*u.done/u.total:0)+'%';bar.append(fill);
+   c.append(top,bar,el('small',u.done+' de '+u.total+' actividades'+(u.average!=null?' · Promedio '+u.average:'')+(u.waiting?' · Se habilita el '+dateTime(u.opensAt):'')));
+   const list=el('ul',null,'grade-list');
+   for(const a of u.items.filter(x=>gradable(x.kind))){
+     const li=el('li'),score=record.scores.get(a.id),done=record.done.has(a.id);
+     const name=el('button',a.title,'link-button');name.type='button';name.onclick=()=>ctx.open(a.id);name.disabled=st.locked.has(a.id);
+     li.append(el('span',labels[a.kind],'kind'),name,done?scoreCell(score,st.pass,score==null?'Por corregir':score+' / 100'):el('span','Sin hacer','score none'));
+     const sub=answers.find(s=>s.activity_id===a.id);
+     if(sub?.feedback){const fb=el('blockquote',sub.feedback,'feedback');li.append(fb)}
+     list.append(li);
+   }
+   if(list.children.length)c.append(list);
+   wrap.append(c);
+ }
+ return wrap;
+}
+
+// ---------- Docente ----------
+async function teacherBook(ctx){
+ const {db,course,items}=ctx,pass=course.passing_score??60;
+ const [roster,completions,submissions]=await Promise.all([
+   read(db.rpc('course_roster',{cid:course.id})),
+   all(()=>db.from('completions').select('activity_id,student_id,score,activities!inner(course_id)').eq('activities.course_id',course.id)),
+   all(()=>db.from('submissions').select('*,activities!inner(title,course_id,due_at)').eq('activities.course_id',course.id).order('submitted_at',{ascending:false}))
+ ]);
+ const names=new Map(roster.map(r=>[r.student_id,r.email]));
+ for(const s of submissions)if(!names.has(s.student_id))names.set(s.student_id,s.student_name);
+ const students=[...names.keys()];
+ const rec=new Map(students.map(id=>[id,{done:new Set(),scores:new Map()}]));
+ for(const c of completions){const r=rec.get(c.student_id);if(!r)continue;r.done.add(c.activity_id);if(c.score!=null)r.scores.set(c.activity_id,c.score)}
+ for(const s of submissions){const r=rec.get(s.student_id);if(!r)continue;r.done.add(s.activity_id);r.scores.set(s.activity_id,s.grade)}
+ const rows=students.map(id=>({id,name:names.get(id)||'Estudiante',st:standing(course,items,rec.get(id),{}),rec:rec.get(id)}));
+ const pending=submissions.filter(s=>s.grade==null);
+ const finished=rows.filter(r=>r.st.units.length&&r.st.units.every(u=>u.status==='approved')).length;
+ const avgs=rows.map(r=>r.st.overall).filter(x=>x!=null);
+
+ const wrap=box();
+ const kpis=el('div',null,'kpis');
+ for(const [label,value,hint] of [['Estudiantes',students.length,'inscriptos'],['Promedio del curso',avgs.length?Math.round(avgs.reduce((a,b)=>a+b,0)/avgs.length):'—','sobre 100'],['Por corregir',pending.length,'entregas'],['Curso aprobado',students.length?Math.round(100*finished/students.length)+' %':'—',finished+' estudiantes']]){
+   const k=el('div',null,'kpi');k.append(el('small',label),el('strong',String(value)),el('span',hint));kpis.append(k);
+ }
+ wrap.append(kpis);
+
+ // Libreta
+ const units=unitOrder(course,items),graded=items.filter(a=>gradable(a.kind));
+ let detail=false,query='';
+ const tools=el('div',null,'book-tools');
+ const search=el('input');search.type='search';search.placeholder='Buscar estudiante…';search.setAttribute('aria-label','Buscar estudiante');
+ search.oninput=()=>{query=search.value.toLowerCase();drawTable()};
+ const toggle=btn('Ver detalle por actividad',()=>{detail=!detail;toggle.textContent=detail?'Ver resumen por unidad':'Ver detalle por actividad';drawTable()});
+ tools.append(search,toggle,btn('Descargar CSV',()=>csv(course,units,graded,rows)));
+ const scroller=el('div',null,'book-scroll');
+ function drawTable(){
+   const t=el('table',null,'gradebook'),thead=el('thead'),tbody=el('tbody'),h1=el('tr'),h2=el('tr');
+   h1.append(el('th','Estudiante'));h2.append(el('th',''));
+   for(const u of units){
+     const cols=detail?graded.filter(a=>a.module===u):[];
+     const th=el('th',u);th.colSpan=cols.length+1;h1.append(th);
+     for(const a of cols){const c=el('th',a.title);c.title=labels[a.kind]+': '+a.title;h2.append(c)}
+     h2.append(el('th','Prom.'));
+   }
+   h1.append(el('th','Final'),el('th','Estado'));h2.append(el('th',''),el('th',''));
+   thead.append(h1,h2);
+   for(const r of rows.filter(r=>r.name.toLowerCase().includes(query))){
+     const tr=el('tr'),who=el('th');
+     const name=el('button',r.name,'link-button');name.type='button';name.title='Abrir chat';name.onclick=()=>ctx.chat(r.id);
+     who.append(name);tr.append(who);
+     for(const u of r.st.units){
+       if(detail)for(const a of graded.filter(x=>x.module===u.name)){
+         const td=el('td');
+         td.append(r.rec.done.has(a.id)?scoreCell(r.rec.scores.get(a.id),pass,r.rec.scores.get(a.id)==null?'✎':null):el('span','·','score none'));
+         tr.append(td);
+       }
+       const td=el('td',null,'unit-cell');td.append(scoreCell(u.average,pass));td.title=statusText[u.status];tr.append(td);
+     }
+     const fin=el('td');fin.append(scoreCell(r.st.overall,pass));
+     const state=el('td');const done=r.st.units.every(u=>u.status==='approved');
+     state.append(el('span',done?'Aprobado':r.st.units.some(u=>u.status==='failed')?'A recuperar':'En curso','status-chip '+(done?'approved':r.st.units.some(u=>u.status==='failed')?'failed':'progress')));
+     tr.append(fin,state);tbody.append(tr);
+   }
+   if(!rows.length){const tr=el('tr'),td=el('td','Todavía no hay estudiantes inscriptos.');td.colSpan=99;tr.append(td);tbody.append(tr)}
+   t.append(thead,tbody);scroller.replaceChildren(t);
+ }
+ drawTable();
+ wrap.append(el('h2','Libreta de calificaciones'),tools,scroller,
+   el('p','Verde: aprobado (≥ '+pass+') · Rojo: por debajo del mínimo · ✎: entregado, falta corregir. Tocá un nombre para escribirle.','muted legend-note'));
+
+ // Corrección
+ wrap.append(el('h2','Corrección y devoluciones'));
+ const filter=el('nav',null,'tabs small-tabs'),queue=box();
+ let mode=pending.length?'pending':'all';
+ const files=await signed(db,'submissions',submissions.map(s=>s.file_path));
+ function drawQueue(){
+   filter.replaceChildren();
+   for(const [k,t] of [['pending','Por corregir ('+pending.length+')'],['done','Corregidas'],['all','Todas']]){
+     const b=el('button',t);b.type='button';b.setAttribute('aria-pressed',String(mode===k));b.onclick=()=>{mode=k;drawQueue()};filter.append(b);
+   }
+   const list=submissions.filter(s=>mode==='all'||(mode==='pending')===(s.grade==null));
+   queue.replaceChildren();
+   if(!list.length)queue.append(el('p',mode==='pending'?'¡Nada pendiente! Todas las entregas están corregidas.':'No hay entregas.','muted'));
+   for(const s of list)queue.append(gradeCard(ctx,s,names.get(s.student_id)||s.student_name,files.get(s.file_path),pass));
+ }
+ drawQueue();
+ wrap.append(filter,queue);
+ return wrap;
+}
+
+function gradeCard(ctx,s,name,fileUrl,pass){
+ const c=card();c.classList.add('grade-card');if(s.grade==null)c.classList.add('pending');
+ const late=s.activities.due_at&&Date.parse(s.submitted_at)>Date.parse(s.activities.due_at);
+ const top=el('div',null,'grade-top');
+ top.append(box(el('small',s.activities.title),el('h3',name)),box(el('small','Entregado '+dateTime(s.submitted_at)),late?el('span','Fuera de término','status-chip failed'):el('span')));
+ c.append(top,el('p',s.answer,'answer'));
+ if(s.file_path){const a=el('a','📎 '+fileName(s.file_path),'file-link');a.href=fileUrl||'#';a.target='_blank';a.rel='noopener';c.append(a)}
+ const quick=el('div',null,'quick-grades');
+ const grade=field('grade','Puntaje sobre 100','number',s.grade,{min:0,max:100});
+ for(const n of [100,pass,40]){const b=el('button',String(n),'chip-button');b.type='button';b.onclick=()=>{grade.querySelector('input').value=n};quick.append(b)}
+ grade.append(quick);
+ const f=form('',[grade,field('feedback','Devolución para el estudiante','textarea',s.feedback,{required:false,placeholder:'Qué estuvo bien, qué mejorar y cómo seguir…'})],s.grade==null?'Guardar corrección':'Actualizar corrección',async v=>{
+   await read(ctx.db.from('submissions').update({grade:Number(v.grade),feedback:v.feedback}).eq('activity_id',s.activity_id).eq('student_id',s.student_id));
+   message('Corrección guardada para '+name+'.');await ctx.refresh();
+ });
+ const chat=btn('Escribirle por chat',()=>ctx.chat(s.student_id),'link-button');
+ c.append(fold(s.grade==null?'Corregir':'Nota: '+s.grade+' / 100 · '+(s.feedback?'con devolución':'sin devolución'),f,s.grade==null),chat);
+ return c;
+}
+
+function csv(course,units,graded,rows){
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const head=['Estudiante',...graded.map(a=>a.module+' · '+a.title),...units.map(u=>'Promedio '+u),'Final'];
+ const lines=[head.map(q).join(',')];
+ for(const r of rows)lines.push([r.name,...graded.map(a=>r.rec.done.has(a.id)?(r.rec.scores.get(a.id)??'pendiente'):''),...r.st.units.map(u=>u.average??''),r.st.overall??''].map(q).join(','));
+ const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+ const a=el('a');a.href=URL.createObjectURL(blob);a.download='calificaciones-'+course.title.replace(/\W+/g,'-').toLowerCase()+'.csv';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}

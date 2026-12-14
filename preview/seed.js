@@ -1,0 +1,93 @@
+// Datos de ejemplo para la vista previa.
+export const USERS={
+ docente:{id:'u-docente',email:'docente@campus.test'},
+ alumno:{id:'u-alumno',email:'alumno@campus.test'}
+};
+const others=[['u-ana','ana.gomez@campus.test'],['u-bruno','bruno.diaz@campus.test'],['u-carla','carla.rios@campus.test'],['u-dario','dario.paz@campus.test']];
+
+const day=86400000;
+const at=(days,hour=18)=>{const d=new Date(Date.now()+days*day);d.setHours(hour,0,0,0);return d.toISOString()};
+const ago=n=>new Date(Date.now()-n*day).toISOString();
+
+function svg(emoji,label,bg){
+ const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" rx="18" fill="${bg}"/><circle cx="260" cy="40" r="60" fill="#ffffff33"/><circle cx="40" cy="190" r="70" fill="#00000010"/><text x="160" y="105" font-size="78" text-anchor="middle">${emoji}</text><text x="160" y="170" font-family="Segoe UI,Arial" font-size="22" font-weight="700" fill="#173f32" text-anchor="middle">${label}</text></svg>`;
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+}
+
+export function seed(){
+ const C='c-proyecto',T=USERS.docente.id,S=USERS.alumno.id;
+ const files={};
+ const img=(name,emoji,label,bg)=>{const p=C+'/'+name+'.svg';files[p]=svg(emoji,label,bg);return p};
+ let t=Date.now()-40*day;
+ const A=(o)=>({id:o.id,course_id:C,created_at:new Date(t+=3600000).toISOString(),body:'',accepts_files:false,due_at:null,available_at:null,review_id:null,...o});
+ const pairsChoices=['Lo que incluye y excluye el proyecto','Punto de control con fecha','Evento incierto que afecta objetivos','Resultado verificable'];
+ const orderChoices=['Planificar tareas','Cerrar y evaluar','Definir objetivos','Controlar avances','Ejecutar'];
+ const activities=[
+   A({id:'a-intro',module:'Unidad 1 · Fundamentos',kind:'lesson',title:'¿Qué es un proyecto?',body:'Un proyecto es un esfuerzo temporal para crear un resultado único.\n\nTiene un inicio y un final, un alcance definido (qué incluye y qué no), hitos que marcan el avance, entregables verificables y riesgos que hay que anticipar.\n\nEn esta unidad vas a aprender el vocabulario básico para planificar cualquier proyecto.'}),
+   A({id:'a-cards',module:'Unidad 1 · Fundamentos',kind:'cards',title:'Vocabulario clave',body:'Girá cada tarjeta para ver la definición.',cards:[
+     {front:'Alcance',back:'Lo que el proyecto incluye y lo que deja afuera.',image:img('alcance','🎯','Alcance','#d8f0c4')},
+     {front:'Hito',back:'Un punto de control con fecha que marca un avance importante.',image:img('hito','🚩','Hito','#dbe8fb')},
+     {front:'Riesgo',back:'Un evento incierto que, si ocurre, afecta los objetivos.',image:img('riesgo','⚠️','Riesgo','#e0f0ea')},
+     {front:'Entregable',back:'Un resultado concreto que se puede revisar y aprobar.',image:img('entregable','📦','Entregable','#e6e0fb')}]}),
+   A({id:'a-pairs',module:'Unidad 1 · Fundamentos',kind:'exercise',exercise_mode:'pairs',title:'Conceptos básicos',body:'Uní cada concepto con su significado.',questions:[
+     {prompt:'Alcance',options:pairsChoices,image:C+'/alcance.svg'},{prompt:'Hito',options:pairsChoices,image:C+'/hito.svg'},{prompt:'Riesgo',options:pairsChoices,image:C+'/riesgo.svg'},{prompt:'Entregable',options:pairsChoices,image:C+'/entregable.svg'}]}),
+   A({id:'a-self',module:'Unidad 1 · Fundamentos',kind:'practice',title:'Autoevaluación de la unidad 1',body:'Respondé y comprobá. Podés repetirla: se guarda tu mejor puntaje.',questions:[
+     {prompt:'¿Qué describe mejor un entregable?',options:['Una reunión de equipo','Un resultado verificable','Una idea general']},
+     {prompt:'¿Cuándo conviene identificar los riesgos?',options:['Solo al final','Durante todo el proyecto','Nunca']},
+     {prompt:'¿Qué es un hito?',options:['Un punto de control con fecha','Un gasto','Un proveedor']}]}),
+   A({id:'a-plan',module:'Unidad 2 · Planificación',kind:'lesson',title:'Planificar tareas',body:'Para planificar, dividí el trabajo en tareas pequeñas, estimá su duración y ordenalas según sus dependencias.\n\nEl ciclo de un proyecto es: definir objetivos → planificar → ejecutar → controlar → cerrar y evaluar.'}),
+   A({id:'a-order',module:'Unidad 2 · Planificación',kind:'exercise',exercise_mode:'order',title:'Ciclo de un proyecto',body:'Armá la secuencia en el orden correcto.',questions:[0,1,2,3,4].map(i=>({prompt:'Paso '+(i+1),options:orderChoices}))}),
+   A({id:'a-blanks',module:'Unidad 2 · Planificación',kind:'exercise',exercise_mode:'blanks',title:'Frases clave',body:'Elegí la ficha que completa cada frase.',review_id:'a-plan',questions:[
+     {prompt:'Un buen ___ define qué entra y qué queda afuera.',options:['riesgo','alcance','hito']},
+     {prompt:'El ___ es una fecha clave para revisar el avance.',options:['hito','presupuesto','equipo']},
+     {prompt:'Todo proyecto termina con una etapa de ___.',options:['inicio','compra','cierre']}]}),
+   A({id:'a-task',module:'Unidad 2 · Planificación',kind:'assignment',title:'Tu primer plan',body:'Elegí un proyecto personal o laboral y armá un plan con: objetivo, alcance, tres hitos con fecha y dos riesgos.\n\nPodés escribirlo acá o adjuntar un documento.',accepts_files:true,due_at:at(5,23)}),
+   A({id:'a-u3',module:'Unidad 3 · Cierre',kind:'lesson',title:'Cerrar y aprender',body:'El cierre incluye entregar, evaluar resultados y registrar aprendizajes para el próximo proyecto.'}),
+   A({id:'a-exam',module:'Unidad 3 · Cierre',kind:'exam',title:'Examen final',body:'Un solo intento. Leé con atención.',available_at:at(12,9),questions:[
+     {prompt:'¿Qué etapa sigue a la ejecución?',options:['Cierre','Control','Definición']},
+     {prompt:'Un riesgo es…',options:['un evento incierto','un entregable','un hito']}]})
+ ];
+ const answer_keys={
+   'a-pairs':[0,1,2,3].map(i=>({correct:i,explanation:pairsChoices[i]})),
+   'a-self':[{correct:1,explanation:'Un entregable se puede revisar y aprobar.'},{correct:1,explanation:'Los riesgos se revisan de forma continua.'},{correct:0,explanation:'Marca un avance importante con fecha.'}],
+   'a-order':['Definir objetivos','Planificar tareas','Ejecutar','Controlar avances','Cerrar y evaluar'].map(w=>({correct:orderChoices.indexOf(w),explanation:w})),
+   'a-blanks':[{correct:1,explanation:'Un buen alcance define qué entra y qué queda afuera.'},{correct:0,explanation:'El hito es una fecha clave.'},{correct:2,explanation:'Todo proyecto termina con el cierre.'}],
+   'a-exam':[{correct:1,explanation:'Después de ejecutar se controla el avance.'},{correct:0,explanation:'Un riesgo es un evento incierto.'}]
+ };
+ const students=[[S,USERS.alumno.email],...others];
+ const enrolments=students.map(([id],i)=>({course_id:C,student_id:id,enrolled_at:ago(30-i)}));
+ const completions=[],submissions=[];
+ const done=(sid,aid,score=null)=>completions.push({activity_id:aid,student_id:sid,score});
+ // Ana: va al día. Bruno: le fue mal en la autoevaluación. Carla: entregó la tarea. Darío: recién empieza.
+ for(const [sid,self,pairs] of [['u-ana',100,100],['u-bruno',33,75],['u-carla',67,100]]){done(sid,'a-intro');done(sid,'a-cards');done(sid,'a-pairs',pairs);done(sid,'a-self',self)}
+ for(const sid of ['u-ana','u-carla']){done(sid,'a-plan');done(sid,'a-order',100);done(sid,'a-blanks',sid==='u-ana'?100:67)}
+ done('u-dario','a-intro');
+ submissions.push({activity_id:'a-task',student_id:'u-ana',student_name:'Ana Gómez',answer:'Proyecto: organizar la feria del barrio.\nAlcance: puestos, música y difusión (no incluye catering).\nHitos: permisos (1/3), proveedores (15/3), evento (30/3).\nRiesgos: lluvia, baja convocatoria.',grade:90,feedback:'Muy claro el alcance. Para la lluvia sumá un plan B concreto.',submitted_at:ago(2),file_path:null});
+ submissions.push({activity_id:'a-task',student_id:'u-carla',student_name:'Carla Ríos',answer:'Adjunto mi plan en PDF.',grade:null,feedback:null,submitted_at:ago(1),file_path:C+'/a-task/u-carla/plan-carla.pdf'});
+ files[C+'/a-task/u-carla/plan-carla.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Archivo de ejemplo de la vista previa.');
+ const posts=[
+   {id:'p1',course_id:C,author_id:T,author_name:'Prof. Laura',body:'**Bienvenida al curso 👋**\nPresentate contando qué proyecto te gustaría planificar.',created_at:ago(20),pinned:true,parent_id:null},
+   {id:'p1r1',course_id:C,author_id:'u-ana',author_name:'Ana Gómez',body:'¡Hola! Quiero organizar la feria del barrio.',created_at:ago(19),pinned:false,parent_id:'p1'},
+   {id:'p1r2',course_id:C,author_id:'u-bruno',author_name:'Bruno Díaz',body:'Yo una mudanza de oficina 😅',created_at:ago(18),pinned:false,parent_id:'p1'},
+   {id:'p2',course_id:C,author_id:'u-carla',author_name:'Carla Ríos',body:'**¿Hito y entregable son lo mismo?**\nMe confundo con la diferencia.',created_at:ago(3),pinned:false,parent_id:null},
+   {id:'p2r1',course_id:C,author_id:T,author_name:'Prof. Laura',body:'Buena pregunta: el hito es un momento (una fecha), el entregable es un producto que se revisa.',created_at:ago(2),pinned:false,parent_id:'p2'}
+ ];
+ const messages=[
+   {id:'m1',course_id:C,student_id:S,sender_id:T,body:'¡Hola! Cualquier duda con la tarea, escribime por acá.',created_at:ago(4),read_at:ago(4)},
+   {id:'m2',course_id:C,student_id:S,sender_id:S,body:'Gracias profe. ¿La tarea se puede entregar en Word?',created_at:ago(1),read_at:null},
+   {id:'m3',course_id:C,student_id:'u-bruno',sender_id:'u-bruno',body:'Profe, no entendí la autoevaluación, ¿me explica la pregunta 2?',created_at:ago(.5),read_at:null}
+ ];
+ const calendar_events=[
+   {id:'e1',course_id:C,author_id:T,title:'Clase en vivo: dudas de la unidad 2',notes:'Por videollamada.',starts_at:at(3,19),private:false,created_at:ago(5)},
+   {id:'e2',course_id:C,author_id:T,title:'Preparar examen final',notes:'',starts_at:at(9,10),private:true,created_at:ago(5)}
+ ];
+ return {
+   courses:[
+     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)}},
+     {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,passing_score:60,module_order:[],unit_dates:{}}
+   ],
+   teachers:[{user_id:T}],
+   enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,
+   extraUsers:Object.fromEntries(others)
+ };
+}
