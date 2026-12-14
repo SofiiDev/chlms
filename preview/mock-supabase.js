@@ -281,3 +281,22 @@ export function createClient(_url,_key,opts){
    removeChannel(ch){const i=listeners.indexOf(ch.cb);if(i>=0)listeners.splice(i,1)}
  };
 }
+
+// Simula la tarea programada (pg_cron) de la migración 013: recordatorios 24 h antes del cierre.
+function dueReminders(){
+ data.reminders_sent??=[];const now=Date.now(),test=new Set((data.test_students||[]).map(t=>t.student_id));let n=0;
+ for(const a of data.activities){
+   if(!a.due_at)continue;const due=Date.parse(a.due_at);
+   if(due<=now||due>now+86400000||(a.available_at&&Date.parse(a.available_at)>now))continue;
+   const c=data.courses.find(x=>x.id===a.course_id);
+   for(const e of data.enrolments.filter(x=>x.course_id===a.course_id)){
+     const sid=e.student_id;
+     if(test.has(sid)||data.submissions.some(x=>x.activity_id===a.id&&x.student_id===sid)||data.completions.some(x=>x.activity_id===a.id&&x.student_id===sid)||data.reminders_sent.some(r=>r.activity_id===a.id&&r.student_id===sid))continue;
+     data.reminders_sent.push({activity_id:a.id,student_id:sid});
+     const when=new Date(a.due_at).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).replace(',',' a las');
+     notify({user_id:sid,course_id:c.id,activity_id:a.id,student_id:sid,kind:'reminder',title:'Cierra pronto: '+a.title,body:(a.kind==='exam'?'El examen':'La entrega')+' cierra el '+when+' · '+c.title});n++;
+   }
+ }
+ if(n)save();
+}
+setTimeout(dueReminders,0);

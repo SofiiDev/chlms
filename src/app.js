@@ -783,7 +783,7 @@ async function render(){
 }
 function openNotice(n){
  leaveTest();previewSession=null;courseId=n.course_id;lastResult=null;
- examScreen=null;if(n.kind==='graded'){tab='Contenido';activeActivity=n.activity_id}else tab='Calificaciones';
+ examScreen=null;if(n.kind==='graded'||n.kind==='reminder'){tab='Contenido';activeActivity=n.activity_id}else tab='Calificaciones';
  window.scrollTo(0,0);return render();
 }
 mainDb.auth.onAuthStateChange((event,session)=>{

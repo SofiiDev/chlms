@@ -2,7 +2,7 @@
 // Las crea la base de datos con un trigger; acá se muestran y llegan en tiempo real.
 import {el,read,relative} from './ui.js';
 
-const icons={submission:'📥',exam:'📝',graded:'✅'};
+const icons={submission:'📥',exam:'📝',graded:'✅',reminder:'⏰'};
 let channel=null,list=[],bell,panel,badge,db,user,go,emailOn=true;
 
 export async function startNotifications(client,me,navigate){
