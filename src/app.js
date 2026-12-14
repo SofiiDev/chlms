@@ -566,7 +566,7 @@ async function content(ctx){
    return out;
  };
  const wrap=box();
- const builderCtx={db,course:c,items,unit:'Unidad 1',done:async id=>{activeActivity=id;editing=null;lastResult=null;await render()}};
+ const builderCtx={db,course:c,items,unit:'Unidad 1',done:(id,edit=false)=>open(id,edit)};
  if(teacher)wrap.append(courseSettings(c,items));
  const a=ordered.find(r=>r.id===activeActivity)||ordered.find(r=>!record.done.has(r.id)&&!isLocked(r.id))||ordered[0];
  if(!a&&!teacher){wrap.append(card(el('h3','Esta aula todavía no tiene actividades.'),el('p','Tu docente todavía no publicó contenido.','muted')));return wrap}
@@ -600,7 +600,7 @@ async function content(ctx){
   }else index.append(el('small',unitList.length+' unidades · '+items.length+' actividades · '+(c.sequential?'Desbloqueo secuencial':'Recorrido libre')));
  for(const u of unitList){
    const group=el('details',null,'unit '+(teacher?'':u.status));
-   group.open=u.name===a?.module||editing?.unit===u.name||selected===u||!!u.empty;
+   group.open=u.name===(editing?.unit??a?.module)||selected===u||!!u.empty;
    const sum=el('summary');sum.append(el('span',u.name,'unit-name'));
    if(teacher)sum.append(editButton(u));
    if(!teacher)sum.append(el('span',(u.locked?'🔒 ':u.status==='approved'?'✓ ':'')+statusText[u.status],'status-chip '+u.status));
@@ -617,7 +617,7 @@ async function content(ctx){
      if(!teacher&&gradable(row.kind)&&record.done.has(row.id))b.append(el('span',score==null?'✎':String(score),'step-score '+(score==null?'pending':score>=st.pass?'pass':'fail')));
      b.disabled=locked;
      b.setAttribute('aria-label',row.title+(locked?', bloqueada':record.done.has(row.id)?', completada':''));
-     if(row.id===a.id)b.setAttribute('aria-current','step');
+     if(!editing?.unit&&row.id===a.id)b.setAttribute('aria-current','step');
      if(!teacher){group.append(b);continue}
      const line=el('div',null,'step-row'),k=u.items.indexOf(row);
      const move=d=>{const m=el('button',d<0?'↑':'↓','step-move');m.type='button';m.setAttribute('aria-label',(d<0?'Subir ':'Bajar ')+row.title);
@@ -632,7 +632,7 @@ async function content(ctx){
    }
    if(teacher){
      if(u.empty)group.append(el('small','Unidad vacía: agregale su primera actividad.','lock-note'));
-     const add=btn('＋ Agregar actividad',()=>{editing={unit:u.name};return render().then(()=>document.querySelector('.reader h2')?.focus())});add.className='step add-step';
+     const add=btn('＋ Agregar actividad',()=>showEditor({unit:u.name}));add.className='step add-step';
      if(editing?.unit===u.name)add.setAttribute('aria-current','step');
      group.append(add);
    }
@@ -675,7 +675,7 @@ async function content(ctx){
    builderCtx.unit=editing.unit;
    const top=el('div',null,'edit-top');top.append(el('small',editing.unit+'  /  nueva actividad','eyebrow'),btn('Cancelar',()=>{editing=null;return render()}));
    const heading=el('h2','＋ Nueva actividad en «'+editing.unit+'»');heading.tabIndex=-1;
-   viewer.append(top,heading,el('p','Elegí el formato, completá y guardá: se agrega al final de la unidad.','muted'),creator(builderCtx,{open:true}));
+   viewer.append(top,heading,creator(builderCtx,{open:true}));
  }else{
  const top=el('div',null,'edit-top');top.append(el('small',a.module+'  /  '+labels[a.kind],'eyebrow'));
  if(teacher&&!focus)top.append(btn('✎ Editar',()=>open(a.id,true),'primary'));
@@ -809,7 +809,7 @@ async function content(ctx){
      for(const row of unit.items){
        const locked=isLocked(row.id),b=btn(locked?'🔒':record.done.has(row.id)?'✓':symbols[row.kind],()=>open(row.id));b.className='rail-step'+(record.done.has(row.id)?' done':'');
        b.title=row.title;b.setAttribute('aria-label',row.title+(locked?', bloqueada':record.done.has(row.id)?', completada':''));b.disabled=locked;
-       if(row.id===a.id)b.setAttribute('aria-current','step');
+       if(!editing?.unit&&row.id===a.id)b.setAttribute('aria-current','step');
        steps.append(b);
      }
      rail.append(steps);

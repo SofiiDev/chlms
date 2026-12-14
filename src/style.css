@@ -1060,3 +1060,8 @@ body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(button:hov
 .da-pick{font-size:.88rem;padding:10px 4px;background:#f2f7ee}
 .da-board .q-tile img[hidden]~.da-pick{padding:44px 6px;border-style:dashed}
 .da-board .phrase-card>.drill-head{margin-bottom:12px}
+.reader form.drill-form{width:100%;max-width:none;padding:clamp(10px,2vw,22px)}
+.drill-form .da-board{margin-top:0}
+.drill-form .da-board textarea.drill-tile{font-weight:500}
+.drill-form .da-board .slot{min-width:0}
+.drill-form .da-board .sequence-slots{grid-template-columns:minmax(0,1fr)}

@@ -243,16 +243,21 @@ export function drillBuilder(ctx,a){
    const head=a?[]:common(ctx,null,'exercise',{body:'Consigna'});
    if(!a){
      head[2].querySelector('textarea').value=mode==='writing'?'Escribí las palabras que faltan.':mode==='pictures'?'Elegí la imagen correcta.':mode==='pairs'?'Uní cada concepto con su significado.':mode==='order'?'Armá la secuencia en el orden correcto.':'Elegí la ficha que completa cada frase.';
-     head.splice(3,0,editor.node);
+     const extras=head.splice(3);
+     head.unshift(editor.node);
+     head.push(fold('Fechas, repaso y adjuntos',box(...extras)));
    }else head.push(editor.node);
    const activity=form('',head,a?'Guardar fichas':'Publicar ejercicio',async v=>{
      const items=await editor.value();
      if(a){await read(ctx.db.rpc('update_test',{aid:a.id,items,style:guided?null:mode}));message('Ejercicio actualizado.');return ctx.done(a.id)}
-     const id=await read(ctx.db.rpc(guided?'publish_test':'publish_drill',{cid:ctx.course.id,unit_name:v.module,heading:v.title,instructions:v.body,...(guided?{mode:'exercise'}:{style:mode}),items}));
-     const row=await rowFrom(ctx,v,'exercise',null);delete row.module;delete row.title;delete row.body;
-     await read(ctx.db.from('activities').update(row).eq('id',id));
-     return ctx.done(id);
+     const row=await rowFrom(ctx,v,'exercise',null);
+     const {module:unit_name,title:heading,body:instructions,...extras}=row;
+     const id=await read(ctx.db.rpc(guided?'publish_test':'publish_drill',{cid:ctx.course.id,unit_name,heading,instructions,...(guided?{mode:'exercise'}:{style:mode}),items}));
+     await read(ctx.db.from('activities').update(extras).eq('id',id));
+     message('Ejercicio publicado en «'+unit_name+'».');
+     return ctx.done(id,true);
    });
+   activity.classList.add('drill-form');
    drafts.set(mode,activity);panel.replaceChildren(activity);
  }
  select.onchange=()=>{
@@ -338,11 +343,18 @@ export function editor(ctx,a){
 
 export function creator(ctx,{open=false}={}){
  const kinds=[['lesson','Lección o tarea con entrega'],['video','Video de YouTube o material de Drive'],['cards','Tarjetas de estudio con imágenes'],['exercise','Ejercicio interactivo'],['practice','Autoevaluación'],['exam','Examen con tiempo']];
- const choice=field('type','Formato','select','lesson',{choices:kinds});
+ const choice=field('type','Formato','select','exercise',{choices:kinds});
  const panel=box(),select=choice.querySelector('select');
+ // Al alternar formatos en esta unidad se conservan las fichas en edición.
+ let exercise;
  function paint(){
    const k=select.value;
-   panel.replaceChildren(k==='lesson'?activityForm(ctx):k==='video'?linkBuilder(ctx):k==='cards'?cardsBuilder(ctx):k==='exercise'?drillBuilder(ctx):testBuilder(ctx,k));
+   if(k==='exercise'){
+     exercise??=drillBuilder(ctx);
+     panel.replaceChildren(exercise);
+   }else{
+     panel.replaceChildren(k==='lesson'?activityForm(ctx):k==='video'?linkBuilder(ctx):k==='cards'?cardsBuilder(ctx):testBuilder(ctx,k));
+   }
  }
  select.onchange=paint;paint();
  return open?box(choice,panel):fold('＋ Agregar actividad',box(choice,panel));
