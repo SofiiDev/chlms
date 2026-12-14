@@ -112,7 +112,7 @@ function eventForm(ctx,date){
 
 /** Panel docente: fechas de apertura por unidad y fechas de cada actividad en un solo lugar. */
 function scheduler(ctx){
- const {db,course,items}=ctx,units=unitOrder(course,items);
+ const {db,course,items}=ctx,units=[...new Set([...(course.module_order||[]),...unitOrder(course,items)])];
  const unitRows=units.map(u=>field('unit:'+u,u,'datetime-local',localInput(course.unit_dates?.[u]),{required:false}));
  const unitForm=form('Apertura de unidades',[el('p','Una unidad sin fecha se habilita enseguida (o al aprobar la anterior, si el curso es secuencial).','muted'),...unitRows],'Guardar fechas',async v=>{
    const dates={};for(const u of units){const x=toIso(v['unit:'+u]);if(x)dates[u]=x}

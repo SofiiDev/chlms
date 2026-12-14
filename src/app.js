@@ -1,4 +1,4 @@
-import {importer} from './importer.js';
+import {teacherUnits,unitEditor} from './units.js';
 import {studentPanel} from './student.js';
 import {createClient} from '@supabase/supabase-js';
 import {el,box,card,fold,message,read,action,btn,field,form,dateTime,relative,upload,signed,fileName} from './ui.js';
@@ -483,9 +483,9 @@ async function markDone(ctx,a){
 
 // ---------- Aula ----------
 /** Tablero con el estado de cada unidad: avance propio (alumno) o de la clase (docente). */
-async function unitOverview(ctx,st,open){
+async function unitOverview(ctx,st,open,units,editButton){
  const {course:c,teacher,items}=ctx;
- if(!st.units.length)return null;
+ if(!units.length)return null;
  const wrap=el('section',null,'unit-overview');wrap.setAttribute('aria-label','Estado de las unidades');
  const grid=el('div',null,'unit-cards');
  const bar=(pct,cls='')=>{const m=el('div',null,'unit-bar '+cls);const f=el('span');f.style.width=Math.max(0,Math.min(100,pct))+'%';m.append(f);return m};
@@ -515,8 +515,8 @@ async function unitOverview(ctx,st,open){
  const per=[...recs.values()].map(r=>standing(c,items,r,{}));
  const n=per.length;
  wrap.append(el('h3','Estado de las unidades'),el('small',n?'Avance promedio de '+n+(n===1?' estudiante':' estudiantes')+'.':'Todavía no hay estudiantes inscriptos.','muted'));
- st.units.forEach((u,k)=>{
-   const mine=per.map(p=>p.units[k]).filter(Boolean);
+ units.forEach(u=>{
+   const mine=per.map(p=>p.units.find(x=>x.name===u.name)).filter(Boolean);
    const pct=mine.length?Math.round(mine.reduce((t,x)=>t+(x.total?x.done/x.total:0),0)/mine.length*100):0;
    const approved=mine.filter(x=>x.status==='approved').length;
    const ids=new Set(u.items.map(x=>x.id));
@@ -529,7 +529,7 @@ async function unitOverview(ctx,st,open){
    if(pending)b.append(el('small','✎ '+pending+(pending===1?' entrega por corregir':' entregas por corregir'),'unit-pending'));
    if(u.opensAt&&u.opensAt>Date.now())b.append(el('small','📅 Abre el '+new Date(u.opensAt).toLocaleDateString('es-AR',{day:'numeric',month:'short'}),'unit-date'));
    const first=u.items[0];b.disabled=!first;b.onclick=()=>first&&open(first.id);
-   grid.append(b);
+   const tile=box(b,editButton(u));tile.className='unit-management';grid.append(tile);
  });
  wrap.append(grid);return wrap;
 }
@@ -567,13 +567,14 @@ async function content(ctx){
  };
  const wrap=box();
  const builderCtx={db,course:c,items,unit:'Unidad 1',done:async id=>{activeActivity=id;editing=null;lastResult=null;await render()}};
- if(teacher)wrap.append(courseSettings(c,items),importer(builderCtx));
+ if(teacher)wrap.append(courseSettings(c,items));
  const a=ordered.find(r=>r.id===activeActivity)||ordered.find(r=>!record.done.has(r.id)&&!isLocked(r.id))||ordered[0];
- if(!a){if(teacher)wrap.append(card(el('h3','＋ Primera actividad'),creator(builderCtx,{open:true})));wrap.append(card(el('h3','Esta aula todavía no tiene actividades.'),el('p',teacher?'Empezá agregando una lección, una tarea o un ejercicio.':'Tu docente todavía no publicó contenido.','muted')));return wrap}
- activeActivity=a.id;builderCtx.unit=a.module;
+ if(!a&&!teacher){wrap.append(card(el('h3','Esta aula todavía no tiene actividades.'),el('p','Tu docente todavía no publicó contenido.','muted')));return wrap}
+ activeActivity=a?.id??null;
+ if(a)builderCtx.unit=a.module;
  const pos=ordered.indexOf(a);
  async function open(id,edit=false){activeActivity=id;editing=edit?'edit':null;lastResult=null;examScreen=null;await render();document.querySelector('.reader h2')?.focus()}
- const focus=examScreen===a.id&&a.kind==='exam'&&!isLocked(a.id);ctx.focus=focus;
+ const focus=!!a&&examScreen===a.id&&a.kind==='exam'&&!isLocked(a.id);ctx.focus=focus;
 
  // Índice
  const index=el('aside',null,'outline');index.id='course-outline';
@@ -581,17 +582,27 @@ async function content(ctx){
  const collapse=el('button','«','outline-toggle');collapse.type='button';collapse.title='Contraer el recorrido para tener más espacio';
  collapse.setAttribute('aria-label','Contraer el recorrido del curso');collapse.setAttribute('aria-expanded','true');
  outlineHead.append(el('h3','Recorrido del curso'),collapse);index.append(outlineHead);
+ const unitList=teacher?teacherUnits(c,items,st):st.units;
+ const teacherOrder=unitList.map(u=>u.name);
+ const selected=unitList.find(u=>u.name===editing?.manage);
+ const showEditor=async state=>{
+   editing=state;await render();document.querySelector('.reader h2')?.focus();
+ };
+ function editButton(u){
+   const b=btn('✎ Editar unidad',()=>showEditor({manage:u.name}),'unit-manage');
+   b.setAttribute('aria-label','Editar unidad '+u.name);
+   return b;
+ }
  if(!teacher){
    const visible=ordered.length,done=ordered.filter(x=>record.done.has(x.id)).length,pct=visible?Math.round(100*done/visible):0;
    const meter=el('div',null,'drill-meter');const fill=el('span');fill.style.width=pct+'%';meter.append(fill);
    index.append(el('strong',pct+' % completado'),meter,el('small',done+' de '+visible+' actividades'+(st.overall!=null?' · Promedio '+st.overall:'')));
- }else index.append(el('small',st.units.length+' unidades · '+items.length+' actividades · '+(c.sequential?'Desbloqueo secuencial':'Recorrido libre')));
- const teacherOrder=teacher?[...new Set([...(c.module_order||[]),...items.map(x=>x.module)])]:[];
- const unitList=teacher?teacherOrder.map(n=>st.units.find(x=>x.name===n)||{name:n,items:[],empty:true}):st.units;
- for(const [ui,u] of unitList.entries()){
-   const group=el('details',null,'unit '+(teacher?'':u.status));group.open=u.name===a.module||(editing?.unit===u.name)||!!u.empty;
+  }else index.append(el('small',unitList.length+' unidades · '+items.length+' actividades · '+(c.sequential?'Desbloqueo secuencial':'Recorrido libre')));
+ for(const u of unitList){
+   const group=el('details',null,'unit '+(teacher?'':u.status));
+   group.open=u.name===a?.module||editing?.unit===u.name||selected===u||!!u.empty;
    const sum=el('summary');sum.append(el('span',u.name,'unit-name'));
-   if(teacher)sum.append(unitTools(u,ui,group,sum));
+   if(teacher)sum.append(editButton(u));
    if(!teacher)sum.append(el('span',(u.locked?'🔒 ':u.status==='approved'?'✓ ':'')+statusText[u.status],'status-chip '+u.status));
    else if(u.opensAt)sum.append(el('span','🕒 '+dateTime(u.opensAt),'status-chip scheduled'));
    group.append(sum);
@@ -628,36 +639,7 @@ async function content(ctx){
    index.append(group);
  }
  if(teacher)index.append(newUnit());
- /** Herramientas de una unidad en el recorrido: renombrar en el lugar, mover y quitar si está vacía. */
- function unitTools(u,ui,group,sum){
-   const tools=el('span',null,'unit-tools');
-   const tool=(txt,label,fn)=>{const x=el('button',txt,'step-move');x.type='button';x.title=label;x.setAttribute('aria-label',label);x.onclick=e=>{e.preventDefault();e.stopPropagation();fn(x)};return x};
-   const save=order=>read(db.from('courses').update({module_order:order}).eq('id',c.id));
-   tools.append(tool('✎','Renombrar '+u.name,()=>{
-     group.open=true;sum.hidden=true;
-     const f=el('form',null,'unit-edit');const input=el('input');input.value=u.name;input.maxLength=120;input.setAttribute('aria-label','Nombre de la unidad');
-     const ok=el('button','✓ Guardar','primary');ok.type='submit';
-     const no=el('button','✕');no.type='button';no.setAttribute('aria-label','Cancelar');
-     const close=()=>{f.remove();sum.hidden=false;sum.querySelector('.step-move')?.focus()};
-     no.onclick=close;input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
-     f.onsubmit=e=>{e.preventDefault();action(async()=>{
-       const name=input.value.trim();
-       if(!name)throw Error('Escribí un nombre para la unidad.');
-       if(name===u.name)return close();
-       if(teacherOrder.includes(name))throw Error('Ya existe una unidad con ese nombre.');
-       if(u.items.length)await read(db.from('activities').update({module:name}).eq('course_id',c.id).eq('module',u.name));
-       const dates={...(c.unit_dates||{})};if(u.name in dates){dates[name]=dates[u.name];delete dates[u.name]}
-       await read(db.from('courses').update({module_order:teacherOrder.map(x=>x===u.name?name:x),unit_dates:dates}).eq('id',c.id));
-       if(editing?.unit===u.name)editing={unit:name};
-       message('Unidad renombrada.');await render();
-     },ok)};
-     f.append(input,ok,no);sum.after(f);input.focus();input.select();
-   }));
-   const move=d=>tool(d<0?'↑':'↓',(d<0?'Subir ':'Bajar ')+u.name,x=>action(async()=>{const next=[...teacherOrder];[next[ui],next[ui+d]]=[next[ui+d],next[ui]];await save(next);await render()},x));
-   if(ui>0)tools.append(move(-1));if(ui<teacherOrder.length-1)tools.append(move(1));
-   if(u.empty)tools.append(tool('✕','Quitar '+u.name,x=>action(async()=>{await save(teacherOrder.filter(n=>n!==u.name));if(editing?.unit===u.name)editing=null;await render()},x)));
-   return tools;
- }
+
  function newUnit(){
    const wrapNew=el('div',null,'new-unit');
    const start=btn('＋ Nueva unidad',()=>{
@@ -677,7 +659,15 @@ async function content(ctx){
 
  // Lector
  const viewer=el('article',null,'reader');
- if(teacher&&editing&&!editing.unit&&!examScreen){
+ if(teacher&&selected){
+   viewer.append(unitEditor(ctx,selected,teacherOrder,{
+     add:()=>showEditor({unit:selected.name}),edit:id=>open(id,true),
+     finish:async id=>{editing=null;if(id)activeActivity=id;await render()}
+   }));
+ }else if(teacher&&!a&&!editing?.unit){
+   builderCtx.unit=teacherOrder[0]||'Unidad 1';
+   viewer.append(el('h2','＋ Primera actividad'),creator(builderCtx,{open:true}));
+ }else if(teacher&&editing==='edit'&&!examScreen){
    const top=el('div',null,'edit-top');top.append(el('small',a.module+'  /  '+labels[a.kind]+'  /  editando','eyebrow'),btn('👁 Ver cómo queda',()=>{editing=null;return render()}));
    const heading=el('h2','✎ '+a.title);heading.tabIndex=-1;
    viewer.append(top,heading,editor(builderCtx,a));
@@ -692,7 +682,7 @@ async function content(ctx){
  viewer.append(top);
  const heading=el('h2',a.title);heading.tabIndex=-1;viewer.append(heading);
  if(isLocked(a.id)){
-   const unit=st.units.find(u=>u.name===a.module);
+   const unit=st.units.find(u=>u.name===a?.module);
    const reasons=lockReasons(unit,a);
    const lock=card(el('span','🔒','lock-icon'),el('h3','Contenido bloqueado'));
    const ul=el('ul',null,'lock-reasons');for(const r of reasons)ul.append(el('li',r));
@@ -787,8 +777,8 @@ async function content(ctx){
  }
  if(focus){viewer.classList.add('exam-screen');return viewer}
  const nav=el('nav',null,'lesson-nav');nav.setAttribute('aria-label','Navegación de actividades');
- if(pos>0)nav.append(btn('← Anterior',()=>open(ordered[pos-1].id)));
- if(pos<ordered.length-1){
+ if(!selected&&pos>0)nav.append(btn('← Anterior',()=>open(ordered[pos-1].id)));
+ if(!selected&&pos<ordered.length-1){
    const next=ordered[pos+1],locked=isLocked(next.id);
    const b=btn(locked?'🔒 Siguiente':'Siguiente →',()=>open(next.id));
    if(locked){b.disabled=true;b.title=st.stepBlock.has(next.id)?'Completá esta actividad para seguir':'Se desbloquea al aprobar la unidad o en la fecha programada'}
@@ -798,7 +788,7 @@ async function content(ctx){
  viewer.append(nav);
  if(window.matchMedia('(max-width:760px)').matches){
    const drawer=el('details',null,'mobile-outline'),summary=el('summary','Recorrido del curso · '+(pos+1)+' / '+ordered.length);
-   drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
+   drawer.open=teacher&&!a;drawer.append(summary,...Array.from(index.children).slice(1));index.replaceChildren(drawer);
  }
  const layout=el('div',null,'room');layout.append(index,viewer);
  // Un solo scroll: el recorrido acompaña la página solo si entra entero en la pantalla; si no, se desplaza con ella.
@@ -812,7 +802,7 @@ async function content(ctx){
    rail.append(expand,el('strong',(pos+1)+'/'+ordered.length,'rail-pos'));
    if(!teacher){const done=ordered.filter(x=>record.done.has(x.id)).length;const pct=ordered.length?Math.round(100*done/ordered.length):0;
      const m=el('div',null,'rail-meter');m.setAttribute('role','img');m.setAttribute('aria-label',pct+' % completado');const f=el('span');f.style.height=pct+'%';m.append(f);rail.append(m)}
-   const unit=st.units.find(u=>u.name===a.module);
+   const unit=st.units.find(u=>u.name===a?.module);
    if(unit){
      rail.append(el('small','U'+((unit.name.match(/\d+/)||[st.units.indexOf(unit)+1])[0]),'rail-unit'));
      const steps=el('div',null,'rail-steps');
@@ -841,7 +831,7 @@ async function content(ctx){
    if(cert){const got=card(el('span','🎓','cert-card-icon'),el('h3','Tu certificado'),el('p','Aprobaste «'+c.title+'» con '+cert.grade+' / 100. Código '+cert.code+'.'),btn('Ver y descargar certificado',()=>showCertificate(cert),'primary'));got.classList.add('cert-card');wrap.append(got)}
    else wrap.append(certificateCard(ctx,st,answers.find(x=>x.student_name)?.student_name||user.user_metadata?.full_name||''));
  }
- const overview=await unitOverview(ctx,st,id=>open(id)).catch(()=>null);
+ const overview=await unitOverview(ctx,st,id=>open(id),unitList,editButton).catch(()=>null);
  if(overview)wrap.append(overview);
  wrap.append(layout);return wrap;
 }

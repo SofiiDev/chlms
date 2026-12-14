@@ -1008,15 +1008,11 @@ body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(.tabs [ari
 body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(.eyebrow,.step span:first-child,.material-link){color:#4d429d}
 body:is([data-mode=student],[data-mode=test],[data-mode=preview]) .room :is(progress,input){accent-color:var(--indigo)}
 body:is([data-mode=student],[data-mode=test],[data-mode=preview]) :is(button:hover,:focus-visible){outline-color:#887aea}
-.csv-import{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin-top:20px}
-.csv-import :is(p,label,small){margin:0}
-.csv-import>button,.csv-import input{justify-self:start}
-.csv-import textarea{font:14px/1.5 monospace;white-space:pre;overflow:auto}
-.csv-actions{display:flex;flex-wrap:wrap;gap:10px}
-.csv-import h3{margin-top:12px}
-.csv-scroll{max-height:330px;overflow:auto;border:1px solid #d5e0da;border-radius:12px;margin:12px 0}
-.csv-scroll table{width:100%;border-collapse:collapse;font-size:.9rem}
-.csv-scroll :is(th,td){padding:10px 14px;text-align:left;vertical-align:top;min-width:120px;max-width:380px;overflow-wrap:anywhere;white-space:pre-wrap;border-bottom:1px solid #dde5df}
-.csv-scroll th{position:sticky;top:0;background:#e7f1ea}
-.csv-error,.csv-import li{color:#942d1c;overflow-wrap:anywhere}
-.csv-import li{padding:5px}
+.unit-management{display:grid;grid-template-rows:1fr auto;gap:6px;min-width:0}
+.unit-management .unit-card{width:100%;overflow-wrap:anywhere}
+.unit-manage{padding:7px 10px;background:#ebf4ec;color:#194e3e;border:1px solid #bdd6c7;font-size:.84rem;font-weight:650}
+.unit-manage:hover{background:#dcedde}
+.outline .unit>summary:has(.unit-manage){flex-wrap:wrap}
+.outline .unit>summary:has(.unit-manage) .unit-name{flex:1 1 100px;overflow-wrap:anywhere}
+.unit-activity{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid #dce6df;padding:12px 0;overflow-wrap:anywhere}
+.unit-activity span{flex:1 1 150px;min-width:0}
