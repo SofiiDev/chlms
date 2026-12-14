@@ -629,7 +629,7 @@ input[type=radio],input[type=checkbox]{flex:none}
 .bx-tool:hover,.bx-tool:focus-visible{background:#eef4ec}.bx-tool.bx-del:hover{background:#fde4dc;color:#93361a}
 .bx-body{display:grid;gap:8px;padding:10px 12px 12px}
 .bx-body input:not([type=file]),.bx-body textarea,.bx-body select{width:100%;border:1px solid #d3ded5;border-radius:9px;padding:8px 10px;font:inherit;background:#fff}
-.bx-body textarea{resize:vertical;line-height:1.55;overflow:hidden}
+.bx-body textarea{resize:vertical;line-height:1.55}
 .bx-body select{width:auto;justify-self:start}
 .bx-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bx-row input{flex:1 1 160px}
 .bx-in-h{font-weight:750}.bx-in-h.l2{font-size:1.3rem}.bx-in-h.l3{font-size:1.08rem}
@@ -821,7 +821,7 @@ input[type=radio],input[type=checkbox]{flex:none}
 .outline .unit>summary[hidden]{display:none}
 
 /* Scroll único: textos que crecen solos y barra de bloques fija solo cuando entra en una o dos filas. */
-.bx-editor textarea{field-sizing:content;min-height:4.6em;overflow:hidden;resize:none}
+.bx-editor .bx-body textarea{min-height:4.6em;overflow-y:auto;resize:none}
 @container (max-width:819px){.bx-head{position:static}}
 
 /* Barra de bloques ordenada: acciones arriba y una fila por grupo. */

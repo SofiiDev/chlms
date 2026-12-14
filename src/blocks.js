@@ -171,9 +171,6 @@ export function blockEditor(ctx,initial){
  const work=el('div',null,'bx-work');work.append(canvas,live);
  const aiPanel=el('section',null,'bx-ai');aiPanel.hidden=true;aiPanel.setAttribute('aria-label','Asistente de escritura con IA');
  root.append(aiPanel,head,tip,work);
- // Los textos crecen con su contenido: sin barras de scroll dentro de cada bloque.
- const autoGrow=CSS.supports?.('field-sizing','content')?null:t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'};
- if(autoGrow){root.addEventListener('input',e=>{if(e.target.matches('textarea'))autoGrow(e.target)});new MutationObserver(()=>root.querySelectorAll('textarea').forEach(autoGrow)).observe(root,{childList:true,subtree:true})}
  aiBtn.onclick=()=>{aiPanel.hidden=!aiPanel.hidden;aiBtn.setAttribute('aria-expanded',String(!aiPanel.hidden));if(!aiPanel.hidden){if(!aiPanel.childElementCount)buildAI();aiPanel.querySelector("textarea").focus();aiPanel.scrollIntoView({block:"nearest",behavior:"smooth"})}};
  new ResizeObserver(()=>root.style.setProperty('--bx-head',head.offsetHeight+'px')).observe(head);
  // Vista previa: firma las imágenes y archivos una sola vez y muestra videos y Drive livianos (sin recargar iframes).
@@ -262,11 +259,14 @@ export function blockEditor(ctx,initial){
    i.value=value??'';i.setAttribute('aria-label',label);i.placeholder=extra.placeholder||label;
    if(extra.maxLength)i.maxLength=extra.maxLength;
    i.addEventListener('input',()=>{on(i.value);if(type==='textarea')grow(i)});
-   if(type==='textarea'){i.rows=extra.rows||2;requestAnimationFrame(()=>grow(i))}
+   if(type==='textarea'){i.rows=extra.rows||2;sizer.observe(i)}
    else i.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});
    return i;
  }
- const grow=i=>{i.style.height='auto';i.style.height=Math.min(600,i.scrollHeight+2)+'px'};
+ // El texto crece con su contenido. Se vuelve a medir cuando el campo aparece en pantalla o cambia de ancho
+ // (al abrir la edición, un desplegable o la vista al costado), porque oculto no se puede medir.
+ const sizer=new ResizeObserver(list=>{for(const e of list){const w=Math.round(e.contentRect.width);if(w&&w!==e.target._w){e.target._w=w;grow(e.target)}}});
+ const grow=i=>{if(!i.isConnected||!i.offsetWidth)return;i.style.height='auto';i.style.height=i.scrollHeight+2+'px'};
  function fill(b,body,depth){
    switch(b.t){
      case 'h':{
