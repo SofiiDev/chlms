@@ -550,3 +550,4 @@ body.exam-mode .exam-screen-bar{display:none}
 html,body{overflow-x:clip}
 @media(max-width:400px){header{gap:8px;padding-inline:12px}#brand{min-width:0;font-size:1.05rem;gap:8px}#brand i{width:34px;height:34px;line-height:34px;flex:none}#logout{padding:6px 10px;font-size:.8rem;flex:none}#bell{flex:none;padding:6px 10px}#brand{font-size:0}.mode-pill{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 input[type=radio],input[type=checkbox]{flex:none}
+.author-badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#183936;color:#fff;font-size:.7rem;font-weight:700;vertical-align:middle}

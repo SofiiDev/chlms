@@ -165,12 +165,13 @@ function gradeCard(ctx,s,name,fileUrl,pass){
 }
 
 function csv(course,units,graded,rows){
+ graded=[...units.flatMap(u=>graded.filter(a=>a.module===u)),...graded.filter(a=>!units.includes(a.module))];
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const head=['Estudiante',...graded.map(a=>a.module+' · '+a.title),...units.map(u=>'Promedio '+u),'Final'];
  const lines=[head.map(q).join(',')];
  for(const r of rows)lines.push([r.name,...graded.map(a=>r.rec.done.has(a.id)?(r.rec.scores.get(a.id)??'pendiente'):''),...r.st.units.map(u=>u.average??''),r.st.overall??''].map(q).join(','));
  const blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
- const a=el('a');a.href=URL.createObjectURL(blob);a.download='calificaciones-'+course.title.replace(/\W+/g,'-').toLowerCase()+'.csv';a.click();
+ const a=el('a');a.href=URL.createObjectURL(blob);a.download='calificaciones-'+course.title.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.csv';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 

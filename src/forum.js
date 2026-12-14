@@ -27,7 +27,8 @@ function split(body){const m=body.match(/^\*\*(.+?)\*\*\n?([\s\S]*)$/);return m?
 function message(ctx,p,isReply){
  const m=el('article',null,'post'+(isReply?' reply':'')+(p.pinned?' pinned':''));
  const head=el('div',null,'post-head'),{topic,text}=split(p.body);
- head.append(avatar(p.author_name),box(el('strong',p.author_name),el('small',dateTime(p.created_at)+' · '+relative(p.created_at))));
+ const who=el('strong',p.author_name);if(p.author_id&&p.author_id===ctx.course.owner_id)who.append(el('span','Docente','author-badge'));
+ head.append(avatar(p.author_name),box(who,el('small',dateTime(p.created_at)+' · '+relative(p.created_at))));
  if(p.pinned)head.append(el('span','📌 Destacado','status-chip approved'));
  m.append(head);
  if(topic&&!isReply)m.append(el('h3',topic));
@@ -57,7 +58,7 @@ export async function forumView(ctx){
      const answers=all.filter(r=>r.parent_id===t.id);
      const thread=el('details',null,'thread');thread.open=openThread===t.id;
      const sum=el('summary');const {topic,text}=split(t.body);
-     sum.append(avatar(t.author_name),box(el('strong',topic||text.slice(0,90)),el('small',t.author_name+' · '+relative(t.created_at))),el('span',answers.length+(answers.length===1?' respuesta':' respuestas'),'reply-count'));
+     sum.append(avatar(t.author_name),box(el('strong',topic||text.slice(0,90)),el('small',t.author_name+(t.author_id&&t.author_id===ctx.course.owner_id?' · Docente':'')+' · '+relative(t.created_at))),el('span',answers.length+(answers.length===1?' respuesta':' respuestas'),'reply-count'));
      if(t.pinned)sum.classList.add('pinned');
      thread.append(sum,message(ctx,t,false),...answers.map(r=>message(ctx,r,true)),postForm(ctx,t));
      thread.ontoggle=()=>{if(thread.open)openThread=t.id};

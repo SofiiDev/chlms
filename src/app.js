@@ -650,7 +650,7 @@ async function content(ctx){
      viewer.append(el('h4','Material para descargar'),list);
    }
    const saved=answers.find(x=>x.activity_id===a.id);
-   if(a.kind==='cards')viewer.append(cardDeck(a,{images,done:record.done.has(a.id),complete:teacher?null:async()=>{await markDone(ctx,a);record.done.add(a.id)}}));
+   if(a.kind==='cards')viewer.append(cardDeck(a,{images,done:record.done.has(a.id),complete:teacher?null:async()=>{await markDone(ctx,a);record.done.add(a.id);const id=a.id;setTimeout(()=>{if(activeActivity===id)render()},1400)}}));
    if(a.kind==='exercise')viewer.append(a.exercise_mode?drillBoard(ctx,a,images,review):quiz(ctx,a,images,review));
    if(a.kind==='practice')viewer.append(attempt(ctx,a,saved,images,review));
    if(a.kind==='exam'&&focus)viewer.append(await examView(ctx,a,saved,review));
