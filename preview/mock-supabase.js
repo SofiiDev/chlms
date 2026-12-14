@@ -5,6 +5,7 @@ import {seed,USERS} from './seed.js';
 const KEY='chlms-preview-db';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 let data=load()||seed();
+for(const k of ['email_prefs','test_students','notifications','exam_attempts'])data[k]??=[];
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 save();
 export function resetPreview(){localStorage.removeItem(KEY);localStorage.removeItem('mock-chlms-alumno-prueba');data=seed();save()}
@@ -35,6 +36,7 @@ const defaults={
  enrolments:()=>({student_id:uid(),enrolled_at:now()}),
  activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,lockdown:true,block_split:true,max_away_seconds:null,retakes:0,retake_only_failed:true}),
  notifications:()=>({id:crypto.randomUUID(),created_at:now(),read_at:null}),
+ email_prefs:()=>({user_id:uid(),enabled:true}),
  submissions:()=>({student_id:uid(),submitted_at:now(),grade:null,feedback:null,file_path:null}),
  completions:()=>({student_id:uid(),score:null}),
  posts:()=>({id:crypto.randomUUID(),author_id:uid(),created_at:now(),pinned:false,parent_id:null}),
@@ -53,6 +55,7 @@ function visible(table,row){
    case 'calendar_events':return inCourse(row.course_id)&&(!row.private||row.author_id===uid());
    case 'messages':return row.student_id===uid()||teaches(row.course_id);
    case 'notifications':return row.user_id===uid();
+   case 'email_prefs':return row.user_id===uid();
    case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
    default:return true;
  }
@@ -228,6 +231,7 @@ function storage(bucket){
  return {
    async upload(path,file){await wait(200);blobs.set(bucket+'/'+path,URL.createObjectURL(file));return ok({path})},
    async createSignedUrl(path){return ok({signedUrl:blobs.get(bucket+'/'+path)||data.files?.[path]||'#'})},
+   getPublicUrl(path){return {data:{publicUrl:blobs.get(bucket+'/'+path)||data.files?.[path]||'#'}}},
    async createSignedUrls(paths){return ok(paths.map(p=>({path:p,signedUrl:blobs.get(bucket+'/'+p)||data.files?.[p]||null})))}
  };
 }

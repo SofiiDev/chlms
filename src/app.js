@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {el,box,card,fold,message,read,action,btn,field,form,dateTime,relative,upload,signed,fileName} from './ui.js';
-import {resourceLinks} from './resources.js';
+import {resourceLinks,parseResource} from './resources.js';
 import {practiceBoard,guidedQuiz,cardDeck,reviewLink} from './drills.js';
 import {gradable,readable,standing,statusText,unitOrder,reviewFor} from './progress.js';
 import {labels,symbols,creator,editor} from './builders.js';
@@ -26,7 +26,40 @@ function changeCourse(id,asStudent=false){
  window.scrollTo(0,0);
  return render();
 }
+/* ---------- Presentación del curso (portada, video y archivo, visibles en el catálogo) ---------- */
+const showcase=path=>path?db.storage.from('course-showcase').getPublicUrl(path).data.publicUrl:null;
+const hasIntro=c=>!!(c.intro_video||c.intro_file||c.intro_body);
+function presentation(c,action){
+ const wrap=el('article',null,'course-intro');
+ if(c.cover_path){const img=el('img',null,'intro-cover');img.src=showcase(c.cover_path);img.alt='Portada de '+c.title;wrap.append(img)}
+ wrap.append(el('small','Presentación del curso','eyebrow'),el('h2',c.title));
+ if(c.summary)wrap.append(el('p',c.summary,'intro-summary'));
+ if(c.intro_video){
+   const frame=el('iframe',null,'intro-video');frame.src='https://www.youtube-nocookie.com/embed/'+c.intro_video+'?rel=0';
+   frame.title='Video de presentación de '+c.title;frame.allow='encrypted-media; picture-in-picture; fullscreen';frame.loading='lazy';
+   wrap.append(frame);
+ }
+ if(c.intro_body)wrap.append(el('p',c.intro_body,'intro-body'));
+ if(c.intro_file){
+   const url=showcase(c.intro_file),name=c.intro_file_name||'Presentación',ext=(name.split('.').pop()||'').toLowerCase();
+   if(ext==='pdf'){const f=el('iframe',null,'intro-doc');f.src=url+'#view=FitH';f.title=name;wrap.append(f)}
+   else if(['ppt','pptx'].includes(ext)){const f=el('iframe',null,'intro-doc');f.src='https://view.officeapps.live.com/op/embed.aspx?src='+encodeURIComponent(url);f.title=name;wrap.append(f)}
+   const link=el('a','📎 Descargar «'+name+'»','attachment');link.href=url;link.target='_blank';link.rel='noopener';wrap.append(link);
+ }
+ if(action)wrap.append(action);
+ return wrap;
+}
+function showPresentation(c,action){
+ const d=el('dialog',null,'intro-dialog');
+ const close=el('button','✕','intro-close');close.type='button';close.setAttribute('aria-label','Cerrar');close.onclick=()=>d.close();
+ d.append(close,presentation(c,action));
+ d.addEventListener('close',()=>d.remove());
+ d.addEventListener('click',e=>{if(e.target===d)d.close()});
+ document.body.append(d);d.showModal();
+}
+
 function cover(c){
+ if(c.cover_path){const art=el('div',null,'course-cover photo');const img=el('img');img.src=showcase(c.cover_path);img.alt='';img.loading='lazy';art.append(img);return art}
  const art=el('div',null,'course-cover');
  const known={'Primeros pasos en el campus':'portal','Planificación de un proyecto':'tiles','Introducción al análisis de datos':'bars'};
  art.dataset.pattern=known[c.title]||['portal','tiles','bars'][c.id.charCodeAt(0)%3];
@@ -54,8 +87,27 @@ function login(register=false,email=''){
 }
 
 function courseForm(course){
- return form('',[field('title','Nombre del curso','text',course?.title,{maxLength:160}),field('summary','Descripción','textarea',course?.summary,{required:false})],course?'Guardar cambios':'Crear curso',async v=>{
-   await read(course?db.from('courses').update(v).eq('id',course.id):db.from('courses').insert(v));await render();
+ const imageTypes='image/png,image/jpeg,image/webp,image/gif';
+ const fields=[field('title','Nombre del curso','text',course?.title,{maxLength:160}),field('summary','Descripción breve (se ve en el catálogo)','textarea',course?.summary,{required:false})];
+ const intro=card(el('h4','Portada y presentación'),el('p','Se ven en el catálogo antes de inscribirse: contá de qué se trata el curso.','muted'));intro.classList.add('intro-editor');
+ if(course?.cover_path){const t=el('img',null,'thumb');t.src=showcase(course.cover_path);t.alt='';intro.append(t,field('drop_cover','Quitar la portada','checkbox',false))}
+ intro.append(field('cover','Imagen de portada (hasta 5 MB)','file','',{accept:imageTypes,required:false}),
+   field('intro_video','Video de presentación (enlace de YouTube, opcional)','url',course?.intro_video?'https://youtu.be/'+course.intro_video:'',{required:false,placeholder:'https://www.youtube.com/watch?v=…'}),
+   field('intro_body','Texto de presentación: objetivos, a quién está dirigido, duración…','textarea',course?.intro_body||'',{required:false,maxLength:8000}));
+ if(course?.intro_file)intro.append(field('drop_file','Quitar «'+(course.intro_file_name||'presentación')+'»','checkbox',false));
+ intro.append(field('intro_file',course?.intro_file?'Reemplazar presentación (PDF o PowerPoint, hasta 30 MB)':'Presentación en PDF o PowerPoint (opcional, hasta 30 MB)','file','',{accept:'.pdf,.ppt,.pptx',required:false}));
+ return form('',[...fields,intro],course?'Guardar cambios':'Crear curso',async v=>{
+   let video=null;
+   if(v.intro_video?.trim()){const ref=parseResource(v.intro_video.trim());if(ref.resource_provider!=='youtube')throw Error('El video de presentación tiene que ser un enlace de YouTube.');video=ref.resource_id}
+   const base={title:v.title,summary:v.summary};
+   const id=course?course.id:(await read(db.from('courses').insert(base).select('id').single())).id;
+   const row={...(course?base:{}),intro_video:video,intro_body:v.intro_body?.trim()||null};
+   const cover=await upload(db,'course-showcase',id,v.cover,5);
+   if(cover)row.cover_path=cover;else if(v.drop_cover)row.cover_path=null;
+   const file=await upload(db,'course-showcase',id,v.intro_file,30);
+   if(file){row.intro_file=file;row.intro_file_name=v.intro_file.name}else if(v.drop_file){row.intro_file=null;row.intro_file_name=null}
+   await read(db.from('courses').update(row).eq('id',id));
+   message(course?'Curso actualizado.':'Curso creado.');await render();
  });
 }
 /** Configuración docente: datos, reglas de aprobación y orden de unidades. */
@@ -174,6 +226,7 @@ async function catalog(){
      const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
      const links=el('div',null,'course-actions');
      links.append(btn(own?'Abrir aula':'Inscribirme',async()=>{if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)}));
+     if(hasIntro(c))links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(own?'Abrir aula':'Inscribirme',async()=>{document.querySelector('.intro-dialog')?.close();if(!own)await read(db.from('enrolments').insert({course_id:c.id}));await changeCourse(c.id)},'primary'))));
      if(c.owner_id===user.id)links.append(btn('🧪 Probar como alumno',()=>startTestStudent(c),'test-button'));
      const tile=card(cover(c),info,links);tile.classList.add('course-tile');grid.append(tile);
    }
@@ -619,6 +672,9 @@ async function classroom(id){
    refresh:()=>render()};
  const eyebrow={teacher:'👩‍🏫 Aula docente · estás editando el curso',test:'🧪 Vista de alumno de prueba',preview:'👁 Vista rápida de alumno · no guarda',student:'Mi aula'}[mode];
  const hero=box(el('small',eyebrow),el('h1',c.title),el('p',c.summary));hero.className='course-hero';
+ if(c.cover_path){hero.classList.add('with-cover');hero.style.setProperty('--cover','url("'+showcase(c.cover_path)+'")')}
+ if(hasIntro(c))hero.append(btn('▶ Presentación del curso',()=>showPresentation(c),'intro-button'));
+ else if(teacher)hero.append(el('small','Tip: agregá portada, video o presentación en «⚙ Configurar curso».','hero-tip'));
  const tools=el('nav',null,'room-tools');
  tools.append(btn('← Mis cursos',()=>changeCourse(leaveTest()&&null)));
  if(owner||testCourse)tools.append(viewSwitch(id,mode));

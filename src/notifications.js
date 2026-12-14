@@ -3,7 +3,7 @@
 import {el,read,relative} from './ui.js';
 
 const icons={submission:'📥',exam:'📝',graded:'✅'};
-let channel=null,list=[],bell,panel,badge,db,user,go;
+let channel=null,list=[],bell,panel,badge,db,user,go,emailOn=true;
 
 export async function startNotifications(client,me,navigate){
  stopNotifications();
@@ -17,6 +17,7 @@ export async function startNotifications(client,me,navigate){
  document.addEventListener('keydown',e=>{if(e.key==='Escape')panel.hidden=true});
  try{list=await read(db.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30))}catch{list=[]}
  paintBadge();
+ try{const p=await read(db.from('email_prefs').select('enabled').eq('user_id',user.id));emailOn=p[0]?.enabled??true}catch{emailOn=true}
  channel=db.channel('notices-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'user_id=eq.'+user.id},p=>{
    list.unshift(p.new);paintBadge();bell.classList.remove('ring');void bell.offsetWidth;bell.classList.add('ring');
    if(!panel.hidden)draw();
@@ -59,6 +60,19 @@ function draw(){
  if('Notification' in window&&Notification.permission==='default'){
    const ask=el('button','Avisarme también con notificaciones del navegador','link-button');ask.type='button';
    ask.onclick=async()=>{await Notification.requestPermission();draw()};foot.append(ask);
+ }
+ if(!user.is_anonymous){
+   const label=el('label',null,'check email-pref'),box=el('input');box.type='checkbox';box.checked=emailOn;
+   box.onchange=async()=>{
+     box.disabled=true;
+     try{
+       const rows=await read(db.from('email_prefs').select('user_id').eq('user_id',user.id));
+       await read(rows.length?db.from('email_prefs').update({enabled:box.checked}).eq('user_id',user.id):db.from('email_prefs').insert({enabled:box.checked}));
+       emailOn=box.checked;
+     }catch{box.checked=emailOn}
+     box.disabled=false;
+   };
+   label.append(box,document.createTextNode(' ✉ Recibir estos avisos también por email'));foot.append(label);
  }
  panel.replaceChildren(head,items,foot);
 }

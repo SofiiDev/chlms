@@ -1,3 +1,4 @@
+-- Recuperatorios, presentación del curso (portada, video y archivo) y avisos por email.
 -- Recuperatorios: varios intentos por examen, cada uno con su tiempo, incidentes y nota.
 begin;
 
@@ -117,5 +118,87 @@ elsif (new.grade is distinct from old.grade or new.feedback is distinct from old
 end if;
 return new;
 end $$;
+
+-- ===== Presentación del curso =====
+alter table public.courses
+  add column if not exists cover_path text,
+  add column if not exists intro_video text check (intro_video is null or intro_video ~ '^[A-Za-z0-9_-]{11}$'),
+  add column if not exists intro_file text,
+  add column if not exists intro_file_name text check (intro_file_name is null or length(intro_file_name)<=200),
+  add column if not exists intro_body text check (intro_body is null or length(intro_body)<=8000);
+grant insert(cover_path,intro_video,intro_file,intro_file_name,intro_body),
+      update(cover_path,intro_video,intro_file,intro_file_name,intro_body) on public.courses to authenticated;
+
+-- Bucket público: la portada y la presentación se ven en el catálogo, antes de inscribirse.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('course-showcase','course-showcase',true,31457280,array['image/png','image/jpeg','image/webp','image/gif','application/pdf',
+  'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation'])
+on conflict(id) do nothing;
+drop policy if exists upload_showcase on storage.objects;
+drop policy if exists remove_showcase on storage.objects;
+create policy upload_showcase on storage.objects for insert to authenticated
+  with check(bucket_id='course-showcase' and public.teaches(((storage.foldername(name))[1])::uuid));
+create policy remove_showcase on storage.objects for delete to authenticated
+  using(bucket_id='course-showcase' and public.teaches(((storage.foldername(name))[1])::uuid));
+
+-- ===== Avisos por email (Resend) =====
+-- Para activarlos, después de esta migración:
+--   1. Creá una cuenta en https://resend.com y una API key.
+--   2. En el editor SQL: select vault.create_secret('TU_API_KEY','resend_api_key');
+--   3. (Opcional) Con un dominio verificado en Resend:
+--      update public.app_config set value='Cheap LMS <avisos@tudominio.com>' where key='email_from';
+--      Con el remitente de prueba de Resend solo llegan correos a la dirección dueña de la cuenta.
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.app_config(key text primary key, value text not null);
+alter table public.app_config enable row level security;
+revoke all on public.app_config from anon,authenticated;
+insert into public.app_config values
+  ('site_url','https://cheap-lms.netlify.app'),
+  ('email_from','Cheap LMS <onboarding@resend.dev>')
+on conflict(key) do nothing;
+
+create table if not exists public.email_prefs(
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  enabled boolean not null default true
+);
+alter table public.email_prefs enable row level security;
+drop policy if exists own_email_prefs on public.email_prefs;
+create policy own_email_prefs on public.email_prefs for all to authenticated
+  using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
+revoke all on public.email_prefs from anon,authenticated;
+grant select,insert(enabled),update(enabled) on public.email_prefs to authenticated;
+
+create or replace function public.html_escape(t text) returns text language sql immutable set search_path='' as $$
+  select replace(replace(replace(replace(coalesce(t,''),'&','&amp;'),'<','&lt;'),'>','&gt;'),'"','&quot;')
+$$;
+
+create or replace function public.email_notification() returns trigger language plpgsql security definer set search_path='' as $$
+declare api text; addr text; site text; sender text; course text;
+begin
+  select decrypted_secret into api from vault.decrypted_secrets where name='resend_api_key' limit 1;
+  if api is null then return new; end if;
+  if exists(select 1 from public.email_prefs where user_id=new.user_id and not enabled) then return new; end if;
+  select email into addr from auth.users where id=new.user_id and not coalesce(is_anonymous,false);
+  if addr is null then return new; end if;
+  select value into site from public.app_config where key='site_url';
+  select value into sender from public.app_config where key='email_from';
+  select title into course from public.courses where id=new.course_id;
+  perform net.http_post(
+    url:='https://api.resend.com/emails',
+    headers:=jsonb_build_object('Authorization','Bearer '||api,'Content-Type','application/json'),
+    body:=jsonb_build_object('from',sender,'to',jsonb_build_array(addr),'subject',new.title,
+      'html','<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#183936">'
+        ||'<p style="font-size:13px;color:#51675e;margin:0 0 8px">'||public.html_escape(coalesce(course,'Cheap LMS'))||'</p>'
+        ||'<h2 style="margin:0 0 12px;font-size:20px">'||public.html_escape(new.title)||'</h2>'
+        ||'<p style="margin:0 0 20px;line-height:1.5">'||public.html_escape(new.body)||'</p>'
+        ||'<a href="'||public.html_escape(site)||'" style="display:inline-block;background:#183936;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px">Abrir el campus</a>'
+        ||'<p style="font-size:12px;color:#7a8a82;margin-top:24px">Podés desactivar estos avisos desde la campana 🔔 del campus.</p></div>'));
+  return new;
+exception when others then
+  return new; -- un problema con el email nunca impide guardar la notificación
+end $$;
+drop trigger if exists notifications_email on public.notifications;
+create trigger notifications_email after insert on public.notifications for each row execute function public.email_notification();
 
 commit;

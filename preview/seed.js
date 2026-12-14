@@ -73,7 +73,9 @@ export function seed(){
  done('u-dario','a-intro');
  submissions.push({activity_id:'a-task',student_id:'u-ana',student_name:'Ana Gómez',answer:'Proyecto: organizar la feria del barrio.\nAlcance: puestos, música y difusión (no incluye catering).\nHitos: permisos (1/3), proveedores (15/3), evento (30/3).\nRiesgos: lluvia, baja convocatoria.',grade:90,feedback:'Muy claro el alcance. Para la lluvia sumá un plan B concreto.',submitted_at:ago(2),file_path:null});
  submissions.push({activity_id:'a-task',student_id:'u-carla',student_name:'Carla Ríos',answer:'Adjunto mi plan en PDF.',grade:null,feedback:null,submitted_at:ago(1),file_path:C+'/a-task/u-carla/plan-carla.pdf'});
-files[C+'/guia-proyectos.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Guía de ejemplo de la vista previa.');
+files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><rect width="800" height="400" fill="#2e6b5c"/><circle cx="640" cy="90" r="150" fill="#c8ef82" opacity=".9"/><rect x="70" y="210" width="300" height="34" rx="17" fill="#f6f6ed"/><rect x="70" y="262" width="210" height="34" rx="17" fill="#f6f6ed" opacity=".7"/><rect x="70" y="314" width="390" height="34" rx="17" fill="#f6f6ed" opacity=".45"/><path d="M520 330l60-90 50 60 40-40 80 70z" fill="#173f3b"/></svg>');
+ files[C+'/programa.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Programa del curso (archivo de ejemplo de la vista previa).');
+ files[C+'/guia-proyectos.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Guía de ejemplo de la vista previa.');
  files[C+'/plantilla-plan.docx']='data:text/plain;charset=utf-8,'+encodeURIComponent('Plantilla de ejemplo.');
  files[C+'/a-task/u-carla/plan-carla.pdf']='data:text/plain;charset=utf-8,'+encodeURIComponent('Archivo de ejemplo de la vista previa.');
  const posts=[
@@ -94,7 +96,7 @@ files[C+'/guia-proyectos.pdf']='data:text/plain;charset=utf-8,'+encodeURICompone
  ];
  return {
    courses:[
-     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)}},
+     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf'},
      {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,passing_score:60,module_order:[],unit_dates:{}}
    ],
    teachers:[{user_id:T}],

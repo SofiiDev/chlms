@@ -448,3 +448,24 @@ body[data-mode=preview] .course-hero{background:linear-gradient(110deg,#3e4a45,#
 .attempt-history li{padding:6px 10px;border-radius:8px;background:#f1f5ee;font-variant-numeric:tabular-nums}
 .attempt-history li.pass{background:#e3f3d2}.attempt-history li.fail{background:#fff4d6}
 .retake-note{margin:12px 0 8px;font-weight:600;color:#2f4f80}
+
+/* Portada y presentación del curso */
+.course-cover.photo{padding:0;overflow:hidden}
+.course-cover.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.course-hero.with-cover{background:linear-gradient(110deg,#123a36f2 30%,#123a36b3 60%,#123a3640),var(--cover) center/cover no-repeat}
+.course-hero.with-cover:after{display:none}
+body[data-mode=test] .course-hero.with-cover{background:linear-gradient(110deg,#2e2477f2 30%,#4a3cb0b3 60%,#4a3cb040),var(--cover) center/cover no-repeat}
+.intro-button{margin-top:10px;background:#ffffff1f;color:#fff;border-color:#ffffff80;font-weight:650}
+.intro-button:hover{background:#ffffff33;outline:2px solid #fff}
+.hero-tip{color:#d0f49a!important;text-transform:none!important;letter-spacing:0!important;font-weight:500!important}
+.intro-dialog{width:min(860px,94vw);max-height:90vh;padding:0;border:none;border-radius:18px;box-shadow:0 30px 80px #0005}
+.intro-dialog::backdrop{background:#0d2220b3;backdrop-filter:blur(3px)}
+.intro-close{position:sticky;top:10px;float:right;margin:10px 10px 0 0;z-index:2;border-radius:99px;width:38px;height:38px;padding:0;background:#fff}
+.course-intro{padding:0 clamp(18px,4vw,36px) 30px;display:grid;gap:12px}
+.course-intro .intro-cover{width:calc(100% + 2*clamp(18px,4vw,36px));margin:0 calc(-1*clamp(18px,4vw,36px));max-height:300px;object-fit:cover}
+.course-intro h2{margin:0}.intro-summary{font-size:1.08rem;color:#3c5a50}
+.intro-video{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#0e1d1b}
+.intro-doc{width:100%;height:min(70vh,560px);border:1px solid #d6e0d3;border-radius:12px;background:#f6f6ed}
+.intro-body{line-height:1.6}
+.intro-editor{background:#fafcf8}.intro-editor .thumb{max-width:220px;border-radius:10px}
+.email-pref{margin:8px 0 0;font-weight:600;font-size:.88rem}

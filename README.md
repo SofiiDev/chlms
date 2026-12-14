@@ -4,7 +4,7 @@ Campus propio en español para un grupo inicial de 100 personas. El cliente est�
 
 ## Configuración del campus
 
-1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` y `supabase/migrations/008_test_student.sql` una vez en el editor SQL. La migración se aplica en una transacción.
+1. En un proyecto de Supabase dedicado al campus, ejecutá `supabase/migrations/001_campus.sql` , `supabase/migrations/002_learning.sql` , `supabase/migrations/003_external_material.sql`, `supabase/migrations/004_drills.sql`, `supabase/migrations/005_progression.sql`, `supabase/migrations/006_assignment_files.sql` `supabase/migrations/007_editing_security.sql` `supabase/migrations/008_test_student.sql` y `supabase/migrations/009_retakes_intro_email.sql` una vez en el editor SQL. La migración se aplica en una transacción.
 2. En Authentication activá el proveedor de correo y contraseña. Configurá Site URL con el dominio del campus y las URL de redirección permitidas. Para altas con confirmación por correo configurá un SMTP propio antes de invitar al grupo.
 3. Registrá la primera cuenta docente. En el editor SQL ejecutá la siguiente instrucción con el correo de esa cuenta. El operador de Supabase administra quién puede crear cursos.
 
@@ -77,6 +77,18 @@ El bloqueo de unidades se aplica en la interfaz. Las notas, las entregas y los p
   - Ventana maximizada obligatoria: si se achica la ventana o se divide la pantalla (por ejemplo, para tener una IA al lado) el examen se bloquea hasta maximizarla. Solo en computadoras.
   - Se registra si hay varias pantallas conectadas (Chrome/Edge).
   - Límite honesto: ningún navegador puede impedir que alguien consulte un celular u otra computadora.
+
+## Recuperatorios, estado de unidades, presentación y emails (migración 009)
+
+- **Recuperatorios:** cada examen admite de 0 a 5 recuperatorios (opcionalmente solo para quien no aprobó). Cada intento muestra las preguntas y las opciones en otro orden, tiene su propio timer e incidentes, y se conserva la mejor nota. El docente recibe «Recuperatorio rendido» y ve cada intento en Integridad.
+- **Timer:** si un examen no tiene límite, el formulario lo dice en vez de mostrar 60 min por defecto. El reloj sigue funcionando al retomar un intento.
+- **Estado de las unidades:** arriba de Contenido, una tarjeta por unidad con el porcentaje completado (alumno) o el avance promedio de la clase, cuántos aprobaron y entregas por corregir (docente).
+- **Presentación del curso:** portada, video de YouTube, texto y archivo PDF/PowerPoint, visibles en el catálogo antes de inscribirse (bucket público `course-showcase`).
+- **Avisos por email:** cada notificación también se envía por correo con [Resend](https://resend.com) desde la base de datos (`pg_net`). Cada persona puede desactivarlos desde la 🔔. Para activarlos:
+  1. Creá una cuenta en Resend y una API key.
+  2. En el editor SQL de Supabase: `select vault.create_secret('TU_API_KEY','resend_api_key');`
+  3. Sin dominio propio, Resend solo entrega a la dirección dueña de la cuenta. Con un dominio verificado: `update public.app_config set value='Cheap LMS <avisos@tudominio.com>' where key='email_from';`
+  4. Los envíos se pueden revisar en `net._http_response` y en el panel de Resend.
 
 ## Vista previa sin Supabase
 
