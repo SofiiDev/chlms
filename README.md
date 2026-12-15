@@ -187,6 +187,23 @@ La base de datos solo entrega a la empresa el avance, el promedio, la aprobació
 
 En la demo, el rol «Empresa» (`/demo/?as=empresa`) muestra la empresa de ejemplo «Grupo Andes».
 
+## Panel de empresa: planes y carga masiva (migración 021)
+
+Correr `021_company_plans.sql` después de la 019 y la 020. Agrega lo siguiente:
+
+- **Diseño compacto:** indicadores en una fila y una tabla densa de avance, con filtros por sector, puesto y estado. Se muestran de a 50 filas y en el celular se reacomoda.
+- **Carga masiva:** en la pestaña **Nómina** se sube un CSV (desde Excel, Guardar como CSV) o se pegan filas, con las columnas correo, nombre, sector y puesto.
+  - Los encabezados se reconocen solos, también como «Área» o «Cargo».
+  - Antes de importar se ven las filas nuevas, las que se actualizan y las que tienen errores (correo inválido o repetido).
+  - Se importan hasta 1000 filas por vez y 5000 por empresa.
+  - Hay plantilla descargable y se puede exportar la nómina.
+- **Planes de capacitación:** cada plan reúne cursos con una fecha límite y se asigna a toda la empresa o a la combinación de sectores, puestos y personas que se elija.
+  - Al guardarlo se inscribe a quien ya tiene cuenta.
+  - Quien todavía no tiene cuenta queda inscripto automáticamente la primera vez que entra al campus con ese correo (`claim_org_plans`).
+  - El detalle muestra una matriz persona × curso: aprobado, en curso con su porcentaje, sin empezar, no inscripto o sin cuenta. Los vencidos aparecen en ámbar.
+  - Desde el detalle se puede inscribir a los pendientes, descargar el CSV y editar o eliminar el plan. Al eliminarlo se conserva el avance de cada persona.
+- **Seguridad:** todo pasa por funciones que verifican que quien llama sea responsable de la empresa. Un plan solo puede usar cursos con inscripción abierta o dictados por el propio responsable; los cursos cerrados o con clave de otros docentes quedan afuera.
+
 ## Inscripción, grupos y rúbricas (migración 020)
 
 Funciones de gestión al estilo Moodle. Ejecutá `supabase/migrations/020_enrolment_groups_rubrics.sql` en el editor SQL. Usa la extensión `pgcrypto`, que Supabase trae instalada. En el aula, el docente las encuentra en la configuración del curso, en **Participantes, inscripción y grupos**.

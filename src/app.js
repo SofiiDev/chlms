@@ -14,7 +14,7 @@ import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
 import {icon} from './icons.js';
 import {answerField,questionPaths,evaluate} from './questions.js';
-import {companyAccess,companyPanel} from './company.js';
+import {companyAccess,companyPanel,claimPlans} from './company.js';
 import {participantsPanel} from './participants.js';
 import {rubricTable} from './rubric.js';
 import {startTour} from './tour.js';
@@ -961,7 +961,7 @@ async function render(){
  const n=++version;logout.hidden=!user;
  if(!courseId)setMode(testCourse?'test':'');
  try{
-   if(user&&companyOrgs===null)companyOrgs=await companyAccess(mainDb,user);
+   if(user&&companyOrgs===null){await claimPlans(mainDb);companyOrgs=await companyAccess(mainDb,user)}
    const company=user&&!courseId&&!testCourse&&showCompany&&companyOrgs?.length;
    const screen=certCode?await verifyView(mainDb,certCode):!user?login():courseId?await classroom(courseId):company?await companyHome():await catalog();
    if(n===version){app.replaceChildren(screen);if(pendingTour){const t=pendingTour;pendingTour=null;setTimeout(()=>startTour(t()),400)}}

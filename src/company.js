@@ -1,8 +1,9 @@
-// Plataforma empresa: el responsable de una empresa ve el avance de su nómina en los cursos del campus
-// (migración 019). Solo muestra avance, promedio, aprobación y último ingreso: nunca respuestas ni entregas.
-import {el,box,btn,read,message,relative,dateOnly} from './ui.js';
+// Plataforma empresa (migraciones 019 y 021): avance de la nómina, planes de capacitación por empresa,
+// sector, puesto o persona, y carga masiva de empleados. Solo muestra avance, promedio, aprobación e
+// ingresos: nunca respuestas, entregas ni mensajes.
+import {el,box,btn,read,message,relative} from './ui.js';
 
-const DAY=86400000,INACTIVE_DAYS=10;
+const DAY=86400000,INACTIVE_DAYS=10,PAGE=50;
 const STATUS={
  none:['Sin cuenta','neutral','Todavía no se registró en el campus con ese correo.'],
  idle:['Sin cursos','neutral','Tiene cuenta pero no está inscripto en ningún curso.'],
@@ -10,7 +11,13 @@ const STATUS={
  progress:['En curso','progress','Avanza en sus cursos.'],
  done:['Completó','approved','Aprobó todos sus cursos.']
 };
-let state={tab:'Empleados',q:'',area:'',status:''};
+// Estado de una persona en un curso de un plan.
+const CELL={
+ done:['Aprobado','approved'],progress:['En curso','progress'],start:['Sin empezar','neutral'],
+ pending:['No inscripto','warn'],noaccount:['Sin cuenta','neutral']
+};
+let state={tab:'Avance',q:'',area:'',role:'',status:'',limit:PAGE,plan:null,rosterQ:'',rosterLimit:PAGE};
+let lastOrg=null;
 
 /** Empresas que administra el usuario (vacío si no administra ninguna o la migración 019 no está aplicada). */
 export async function companyAccess(db,user){
@@ -20,11 +27,21 @@ export async function companyAccess(db,user){
  return orgs||[];
 }
 
+/** El empleado que entra queda inscripto en los cursos de sus planes (migración 021; si no está, no hace nada). */
+export async function claimPlans(db){
+ try{const {data}=await db.rpc('claim_org_plans');return data||0}catch{return 0}
+}
+
 const pct=(done,total)=>total?Math.round(done*100/total):0;
+const plural=(n,one,many)=>n+' '+(n===1?one:many);
+const today=()=>new Date().toISOString().slice(0,10);
+const fmtDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'}):'';
+const missing021=e=>/org_plans|org_add_members|role_title|org_plan|schema cache|does not exist/i.test(e?.message||'');
+
 function summarize(rows){
  const people=new Map();
  for(const r of rows){
-   const p=people.get(r.email)||{email:r.email,name:r.full_name||r.email.split('@')[0],area:r.area||'',account:r.has_account,courses:[]};
+   const p=people.get(r.email)||{email:r.email,name:r.full_name||r.email.split('@')[0],area:r.area||'',role:r.role_title||'',account:r.has_account,courses:[]};
    if(r.course_id)p.courses.push({id:r.course_id,title:r.course_title,enrolled:r.enrolled_at,total:r.total||0,done:Math.min(r.done||0,r.total||0),average:r.average,approved:!!r.approved,last:r.last_seen});
    people.set(r.email,p);
  }
@@ -38,52 +55,99 @@ function summarize(rows){
    const stale=p.last?now-p.last>INACTIVE_DAYS*DAY:now-firstEnrol>7*DAY;
    p.status=!p.account?'none':!p.courses.length?'idle':p.approved===p.courses.length?'done':stale?'late':'progress';
  }
- return [...people.values()];
+ return [...people.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
 
-function chip(status){const [text,cls,hint]=STATUS[status];const c=el('span',text,'status-chip '+cls);c.title=hint;return c}
+// ---------- Piezas visuales ----------
+function chip(text,cls,hint){const c=el('span',text,'status-chip '+cls);if(hint)c.title=hint;return c}
+const statusChip=s=>chip(STATUS[s][0],STATUS[s][1],STATUS[s][2]);
 function meter(value,label){
  const m=el('div',null,'co-meter');m.setAttribute('role','meter');m.setAttribute('aria-valuemin','0');m.setAttribute('aria-valuemax','100');
  m.setAttribute('aria-valuenow',String(value));m.setAttribute('aria-label',label);
  const fill=el('i');fill.style.width=value+'%';m.append(fill);return m;
 }
+function progress(value,label,note){const d=el('div',null,'co-prog');d.append(meter(value,label),el('small',note));return d}
 function stat(value,title,note,warn){
  const s=el('div',null,'co-stat'+(warn?' warn':''));s.append(el('strong',String(value)),el('span',title));if(note)s.append(el('small',note));return s;
 }
-const lastSeen=t=>t?'Último ingreso '+relative(new Date(t).toISOString()):'Nunca entró';
+const lastSeen=t=>t?relative(new Date(t).toISOString()):'Nunca';
+function select(label,options,value,onChange){
+ const s=el('select');s.setAttribute('aria-label',label);
+ for(const [v,t] of options){const o=el('option',t);o.value=v;o.selected=v===value;s.append(o)}
+ s.onchange=()=>onChange(s.value);return s;
+}
+function search(label,value,onInput){
+ const i=el('input');i.type='search';i.placeholder=label;i.value=value;i.setAttribute('aria-label',label);
+ i.oninput=()=>onInput(i.value);return i;
+}
+function more(shown,total,onMore){
+ if(shown>=total)return null;
+ const b=btn('Mostrar '+Math.min(PAGE,total-shown)+' más ('+shown+' de '+total+')',onMore,'co-more');return b;
+}
+const distinct=(people,key)=>[...new Set(people.map(p=>p[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 
+// Excel en español separa con punto y coma; las celdas que empiezan con = + - @ se neutralizan.
+function csvText(lines){
+ const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ return '﻿'+lines.map(l=>l.map(cell).join(';')).join('\r\n');
+}
+function download(name,text){
+ const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+// ---------- Avance ----------
 function filtered(people){
  const q=state.q.trim().toLowerCase();
- return people.filter(p=>(!q||p.name.toLowerCase().includes(q)||p.email.includes(q))&&(!state.area||p.area===state.area)&&(!state.status||p.status===state.status));
+ return people.filter(p=>(!q||p.name.toLowerCase().includes(q)||p.email.includes(q))&&(!state.area||p.area===state.area)
+   &&(!state.role||p.role===state.role)&&(!state.status||p.status===state.status));
 }
-
-function employeeList(people){
- const list=el('div',null,'co-list');
- if(!people.length){list.append(el('p','No hay empleados que coincidan con el filtro.','muted'));return list}
- for(const p of people){
-   const row=el('details',null,'co-row'),sum=el('summary');
-   const who=el('div',null,'co-who');who.append(el('strong',p.name),el('small',p.email));
-   const prog=el('div',null,'co-prog');
-   if(p.courses.length)prog.append(meter(p.percent,'Avance de '+p.name),el('small',p.percent+'% · '+p.approved+' de '+p.courses.length+' aprobados'));
-   else prog.append(el('small',p.account?'Sin cursos':'Sin cuenta en el campus','muted'));
-   const tags=el('div',null,'co-tags');if(p.area)tags.append(el('span',p.area,'co-area'));tags.append(chip(p.status));
-   sum.append(who,prog,tags);row.append(sum);
-   const body=el('div',null,'co-detail');
-   if(!p.account)body.append(el('p','Invitá a '+p.email+' a registrarse en el campus con ese mismo correo para empezar a ver su avance.','muted'));
-   else if(!p.courses.length)body.append(el('p','Todavía no se inscribió en ningún curso.','muted'));
-   for(const c of p.courses){
-     const line=el('div',null,'co-course');
-     const t=el('div');t.append(el('strong',c.title),el('small','Inscripto el '+dateOnly(c.enrolled)+' · '+lastSeen(c.last)));
-     const m=el('div',null,'co-prog');m.append(meter(pct(c.done,c.total),'Avance en '+c.title),el('small',c.done+' de '+c.total+' actividades'+(c.average!=null?' · promedio '+c.average:'')));
-     line.append(t,m,c.approved?el('span','✓ Aprobado','status-chip approved'):el('span','En curso','status-chip progress'));
-     body.append(line);
-   }
-   row.append(body);list.append(row);
+function personRow(p){
+ const row=el('details',null,'co-row'),sum=el('summary');
+ const who=el('div',null,'co-who');who.append(el('strong',p.name),el('small',p.email));
+ const where=el('div',null,'co-where');where.append(el('span',p.area||'—'),el('small',p.role||''));
+ const prog=p.courses.length?progress(p.percent,'Avance de '+p.name,p.percent+'% · '+p.approved+'/'+p.courses.length+' aprobados'):el('small',p.account?'Sin cursos':'Sin cuenta','muted co-prog');
+ sum.append(who,where,prog,el('small',lastSeen(p.last),'co-last'),statusChip(p.status));row.append(sum);
+ const body=el('div',null,'co-detail');
+ if(!p.account)body.append(el('p','Pedile a '+p.email+' que se registre en el campus con ese mismo correo: sus planes se inscriben solos.','muted'));
+ else if(!p.courses.length)body.append(el('p','Todavía no está inscripto en ningún curso.','muted'));
+ for(const c of p.courses){
+   const line=el('div',null,'co-course');
+   const t=el('div');t.append(el('strong',c.title),el('small','Último ingreso: '+lastSeen(c.last)));
+   line.append(t,progress(pct(c.done,c.total),'Avance en '+c.title,c.done+'/'+c.total+' actividades'+(c.average!=null?' · promedio '+c.average:'')),
+     c.approved?chip('✓ Aprobado','approved'):chip('En curso','progress'));
+   body.append(line);
  }
- return list;
+ row.append(body);return row;
+}
+function progressTab(people,org,redraw){
+ const wrap=el('div',null,'co-pane');
+ const bar=el('div',null,'co-filters');
+ const list=filtered(people);
+ bar.append(search('Buscar nombre o correo',state.q,v=>{state.q=v;state.limit=PAGE;redraw(true)}),
+   select('Sector',[['','Todos los sectores'],...distinct(people,'area').map(a=>[a,a])],state.area,v=>{state.area=v;state.limit=PAGE;redraw()}),
+   select('Puesto',[['','Todos los puestos'],...distinct(people,'role').map(a=>[a,a])],state.role,v=>{state.role=v;state.limit=PAGE;redraw()}),
+   select('Estado',[['','Todos los estados'],...Object.entries(STATUS).map(([k,[t]])=>[k,t])],state.status,v=>{state.status=v;state.limit=PAGE;redraw()}),
+   btn('⬇ CSV',()=>{
+     const lines=[['Nombre','Correo','Sector','Puesto','Estado','Curso','Actividades hechas','Actividades totales','Avance %','Promedio','Aprobado','Último ingreso']];
+     for(const p of list){
+       if(!p.courses.length)lines.push([p.name,p.email,p.area,p.role,STATUS[p.status][0],'','','','','','','']);
+       for(const c of p.courses)lines.push([p.name,p.email,p.area,p.role,STATUS[p.status][0],c.title,c.done,c.total,pct(c.done,c.total),c.average??'',c.approved?'Sí':'No',c.last?new Date(c.last).toLocaleDateString('es-AR'):'']);
+     }
+     download('avance-'+slug(org.name)+'.csv',csvText(lines));
+   },'co-csv'));
+ const head=el('div',null,'co-thead');for(const t of ['Persona','Sector y puesto','Avance','Último ingreso','Estado'])head.append(el('span',t));
+ const rows=el('div',null,'co-list');
+ if(!list.length)rows.append(el('p','No hay empleados que coincidan con el filtro.','muted co-empty'));
+ for(const p of list.slice(0,state.limit))rows.append(personRow(p));
+ const m=more(Math.min(state.limit,list.length),list.length,()=>{state.limit+=PAGE;redraw()});
+ wrap.append(bar,el('p',plural(list.length,'persona','personas')+(list.length!==people.length?' de '+people.length:''),'co-count'),head,rows);if(m)wrap.append(m);
+ return wrap;
 }
 
-function courseList(people){
+// ---------- Cursos ----------
+function coursesTab(people){
  const map=new Map();
  for(const p of people)for(const c of p.courses){
    const x=map.get(c.id)||{title:c.title,n:0,percent:0,approved:0,late:0};
@@ -91,115 +155,368 @@ function courseList(people){
    if(!c.approved&&(!c.last||Date.now()-Date.parse(c.last)>INACTIVE_DAYS*DAY))x.late++;
    map.set(c.id,x);
  }
- const list=el('div',null,'co-list');
- if(!map.size){list.append(el('p','Ningún empleado del filtro está inscripto en cursos.','muted'));return list}
+ const wrap=el('div',null,'co-pane');
+ if(!map.size){wrap.append(el('p','Ningún empleado está inscripto en cursos todavía. Creá un plan de capacitación para asignarlos.','muted co-empty'));return wrap}
+ const head=el('div',null,'co-thead co-thead-courses');for(const t of ['Curso','Avance medio','Aprobados','Alertas'])head.append(el('span',t));
+ const rows=el('div',null,'co-list');
  for(const x of [...map.values()].sort((a,b)=>b.n-a.n)){
    const avg=Math.round(x.percent/x.n),row=el('div',null,'co-row co-course-row');
-   const who=el('div',null,'co-who');who.append(el('strong',x.title),el('small',x.n+(x.n===1?' empleado inscripto':' empleados inscriptos')));
-   const prog=el('div',null,'co-prog');prog.append(meter(avg,'Avance medio en '+x.title),el('small','Avance medio '+avg+'% · '+x.approved+(x.approved===1?' aprobado':' aprobados')));
-   const tags=el('div',null,'co-tags');if(x.late)tags.append(el('span',x.late+' sin ingresar hace '+INACTIVE_DAYS+'+ días','status-chip warn'));
-   row.append(who,prog,tags);list.append(row);
+   const who=el('div',null,'co-who');who.append(el('strong',x.title),el('small',plural(x.n,'inscripto','inscriptos')));
+   const tags=el('div',null,'co-tags');if(x.late)tags.append(chip(x.late+' sin ingresar','warn','Sin ingresar hace más de '+INACTIVE_DAYS+' días'));
+   row.append(who,progress(avg,'Avance medio en '+x.title,avg+'%'),el('span',x.approved+' / '+x.n,'co-num'),tags);rows.append(row);
  }
- return list;
+ wrap.append(head,rows);return wrap;
 }
 
-// Excel en español separa con punto y coma; las celdas que empiezan con = + - @ se neutralizan.
-function csv(people){
- const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
- const lines=[['Nombre','Correo','Área','Estado','Curso','Actividades hechas','Actividades totales','Avance %','Promedio','Aprobado','Último ingreso']];
- for(const p of people){
-   if(!p.courses.length)lines.push([p.name,p.email,p.area,STATUS[p.status][0],'','','','','','','']);
-   for(const c of p.courses)lines.push([p.name,p.email,p.area,STATUS[p.status][0],c.title,c.done,c.total,pct(c.done,c.total),c.average??'',c.approved?'Sí':'No',c.last?new Date(c.last).toLocaleDateString('es-AR'):'']);
- }
- return '﻿'+lines.map(l=>l.map(cell).join(';')).join('\r\n');
+// ---------- Planes ----------
+const targets=(plan,people)=>people.filter(p=>plan.all_members||plan.areas.includes(p.area)||plan.roles.includes(p.role)||plan.emails.includes(p.email));
+function cellOf(p,courseId){
+ const c=p.courses.find(x=>x.id===courseId);
+ if(c)return c.approved?'done':c.done>0?'progress':'start';
+ return p.account?'pending':'noaccount';
 }
-function download(name,text){
- const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;
- document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+function planStats(plan,people){
+ const who=targets(plan,people),n=plan.courses.length;
+ let cells=0,done=0;const counts={done:0,progress:0,start:0,pending:0,noaccount:0};
+ const finished=who.filter(p=>{const cs=plan.courses.map(c=>cellOf(p,c));
+   for(const id of plan.courses){const c=p.courses.find(x=>x.id===id);cells+=100;done+=c?(c.approved?100:pct(c.done,c.total)):0}
+   const all=cs.every(s=>s==='done');counts[all?'done':cs.includes('noaccount')?'noaccount':cs.includes('pending')?'pending':cs.some(s=>s==='progress'||s==='done')?'progress':'start']++;return all});
+ const overdue=plan.due_on&&plan.due_on<today()?who.length-finished.length:0;
+ return {who,n,percent:pct(done,cells),finished:finished.length,counts,overdue};
+}
+function targetText(plan){
+ if(plan.all_members)return 'Toda la empresa';
+ const parts=[];
+ if(plan.areas.length)parts.push((plan.areas.length===1?'Sector ':'Sectores ')+plan.areas.join(', '));
+ if(plan.roles.length)parts.push((plan.roles.length===1?'Puesto ':'Puestos ')+plan.roles.join(', '));
+ if(plan.emails.length)parts.push(plural(plan.emails.length,'persona elegida','personas elegidas'));
+ return parts.join(' · ');
+}
+function dueChip(plan,overdue){
+ if(!plan.due_on)return chip('Sin fecha límite','neutral');
+ const late=plan.due_on<today();
+ return chip((late?'⚠ Venció el ':'📅 Hasta el ')+fmtDate(plan.due_on),late&&overdue?'warn':'neutral',late&&overdue?plural(overdue,'persona no lo completó','personas no lo completaron'):'');
 }
 
-function roster(db,org,people,reload){
- const s=box();
- const intro=el('p','Cargá una persona por línea: correo, nombre y área separados por coma. Si el correo ya está, se actualizan el nombre y el área. El avance aparece cuando la persona se registra en el campus con ese correo.','muted');
- const ta=el('textarea');ta.rows=5;ta.placeholder='ana.gomez@empresa.com, Ana Gómez, Ventas\nbruno.diaz@empresa.com, Bruno Díaz, Operaciones';
- ta.setAttribute('aria-label','Empleados a agregar');
- const add=btn('➕ Agregar a la nómina',async()=>{
-   const lines=ta.value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-   if(!lines.length)throw new Error('Escribí al menos un correo.');
-   const bad=[],items=[];
-   for(const l of lines){
-     const [mail='',name='',area='']=l.split(/[;,\t]/).map(x=>x.trim());
-     if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))items.push({mail:mail.toLowerCase(),name:name.slice(0,100),area:area.slice(0,80)});else bad.push(l);
+function plansTab(ctx){
+ const {plans,people,redraw}=ctx,wrap=el('div',null,'co-pane');
+ if(ctx.plansError){wrap.append(el('p','⚠ Para usar los planes de capacitación hay que correr la migración 021_company_plans.sql en Supabase.','pt-warn'));return wrap}
+ if(state.plan==='new'||state.plan?.startsWith?.('edit:'))return planForm(ctx,plans.find(p=>'edit:'+p.id===state.plan));
+ const open=plans.find(p=>p.id===state.plan);if(open)return planDetail(ctx,open);
+ const top=el('div',null,'co-pane-head');
+ top.append(el('p','Un plan reúne cursos con una fecha límite y se asigna a toda la empresa, a sectores, a puestos o a personas. Quien ya tiene cuenta queda inscripto al guardarlo; el resto, cuando entra al campus por primera vez.','muted'),
+   btn('➕ Nuevo plan',()=>{state.plan='new';redraw()},'primary'));
+ wrap.append(top);
+ if(!plans.length){wrap.append(el('p','Todavía no hay planes. Creá el primero, por ejemplo «Inducción» para toda la empresa o «Seguridad e higiene» para Operaciones.','muted co-empty'));return wrap}
+ const list=el('div',null,'co-plans');
+ for(const plan of plans){
+   const st=planStats(plan,people),card=el('button',null,'co-plan');card.type='button';
+   card.onclick=()=>{state.plan=plan.id;redraw()};
+   const t=el('div',null,'co-plan-top');t.append(el('strong',plan.name),dueChip(plan,st.overdue));
+   card.append(t,el('small',targetText(plan)+' · '+plural(st.who.length,'persona','personas')+' · '+plural(st.n,'curso','cursos'),'co-plan-meta'),
+     progress(st.percent,'Avance del plan '+plan.name,'Avance '+st.percent+'% · '+st.finished+' de '+st.who.length+' lo completaron'));
+   list.append(card);
+ }
+ wrap.append(list);return wrap;
+}
+
+function planDetail(ctx,plan){
+ const {db,org,people,courseTitle,reload,redraw}=ctx,st=planStats(plan,people),wrap=el('div',null,'co-pane');
+ const nav=el('div',null,'co-pane-head');
+ nav.append(btn('← Todos los planes',()=>{state.plan=null;redraw()},'co-link'));
+ const actions=el('div',null,'co-actions');
+ actions.append(btn('✎ Editar',()=>{state.plan='edit:'+plan.id;redraw()}),
+   btn('🎓 Inscribir pendientes',async()=>{const n=await read(db.rpc('org_plan_enrol',{pid:plan.id}));await reload();message(n?plural(n,'inscripción nueva','inscripciones nuevas')+'.':'No había nadie con cuenta pendiente de inscribir.')}),
+   btn('⬇ CSV',()=>{
+     const lines=[['Nombre','Correo','Sector','Puesto',...plan.courses.map(courseTitle),'Completó el plan']];
+     for(const p of st.who){const cs=plan.courses.map(c=>cellOf(p,c));lines.push([p.name,p.email,p.area,p.role,...cs.map(s=>CELL[s][0]),cs.every(s=>s==='done')?'Sí':'No'])}
+     download('plan-'+slug(plan.name)+'.csv',csvText(lines));
+   }),
+   btn('🗑 Eliminar',async()=>{
+     if(!confirm('¿Eliminar el plan «'+plan.name+'»? Las inscripciones y el avance de cada persona se conservan.'))return;
+     await read(db.rpc('org_delete_plan',{pid:plan.id}));state.plan=null;await reload();message('Plan eliminado.');
+   },'co-danger'));
+ nav.append(actions);
+ const head=el('div',null,'co-plan-head');
+ const h=el('div');h.append(el('h2',plan.name),el('small',targetText(plan)+' · '+plural(st.n,'curso','cursos'),'muted'));
+ head.append(h,dueChip(plan,st.overdue));
+ wrap.append(nav,head);
+ if(plan.description)wrap.append(el('p',plan.description,'co-desc'));
+ const stats=el('div',null,'co-stats co-stats-sm');
+ stats.append(stat(st.who.length,'Asignados'),stat(st.finished,'Completaron',st.who.length?pct(st.finished,st.who.length)+'%':null),
+   stat(st.counts.progress,'En curso'),stat(st.counts.start,'Sin empezar'),
+   stat(st.counts.pending+st.counts.noaccount,'Sin inscribir',st.counts.noaccount?plural(st.counts.noaccount,'sin cuenta','sin cuenta'):null,st.counts.pending>0),
+   stat(st.overdue,'Vencidos',plan.due_on?'después del '+fmtDate(plan.due_on):'sin fecha límite',st.overdue>0));
+ wrap.append(stats);
+ if(!st.who.length){wrap.append(el('p','Nadie de la nómina coincide con este plan. Editalo o cargá empleados con ese sector o puesto.','muted co-empty'));return wrap}
+ // Matriz persona × curso
+ const q=el('div',null,'co-filters');let term='',limit=PAGE;
+ const table=el('div',null,'co-matrix-wrap');
+ const draw=()=>{
+   const rows=st.who.filter(p=>!term||p.name.toLowerCase().includes(term)||p.email.includes(term));
+   const t=el('table',null,'co-matrix'),thead=el('thead'),hr=el('tr');
+   hr.append(el('th','Persona'));for(const c of plan.courses)hr.append(el('th',courseTitle(c)));hr.append(el('th','Plan'));thead.append(hr);
+   const tb=el('tbody');
+   for(const p of rows.slice(0,limit)){
+     const tr=el('tr'),who=el('th');who.scope='row';who.append(el('strong',p.name),el('small',[p.area,p.role].filter(Boolean).join(' · ')||p.email));tr.append(who);
+     const cs=plan.courses.map(c=>cellOf(p,c));
+     const prog=plan.courses.map(id=>{const c=p.courses.find(x=>x.id===id);return c?(c.approved?100:pct(c.done,c.total)):0});
+     cs.forEach((s,i)=>{const td=el('td');td.append(chip(CELL[s][0]+(s==='progress'?' · '+prog[i]+'%':''),CELL[s][1]));tr.append(td)});
+     const all=cs.every(s=>s==='done'),avg=Math.round(prog.reduce((x,y)=>x+y,0)/prog.length),td=el('td');
+     td.append(all?chip('✓ Completo','approved'):plan.due_on&&plan.due_on<today()?chip('⚠ Vencido · '+avg+'%','warn'):chip(avg+'%','neutral'));tr.append(td);
+     tb.append(tr);
    }
-   if(bad.length)throw new Error('Revisá estas líneas, el correo no es válido: '+bad.slice(0,3).join(' | ')+(bad.length>3?' …':''));
-   for(let i=0;i<items.length;i+=10)await Promise.all(items.slice(i,i+10).map(x=>read(db.rpc('org_add_member',{oid:org.id,member_email:x.mail,member_name:x.name,member_area:x.area}))));
-   ta.value='';await reload();message(items.length===1?'Se agregó 1 persona a la nómina.':'Se agregaron '+items.length+' personas a la nómina.');
- },'primary');
- const formBox=el('div',null,'co-add');formBox.append(el('h3','Agregar empleados'),intro,ta,add);
- s.append(formBox,el('h3',people.length+(people.length===1?' persona en la nómina':' personas en la nómina')));
- const list=el('ul',null,'co-roster');
- for(const p of [...people].sort((a,b)=>a.name.localeCompare(b.name))){
-   const li=el('li'),who=el('div',null,'co-who');who.append(el('strong',p.name),el('small',p.email+(p.area?' · '+p.area:'')));
-   const rm=btn('🗑 Quitar',async()=>{
-     if(!confirm('¿Quitar a '+p.name+' de la nómina? Deja de aparecer en este panel; su cuenta y sus cursos no cambian.'))return;
-     await read(db.rpc('org_remove_member',{oid:org.id,member_email:p.email}));await reload();message(p.name+' ya no está en la nómina.');
-   },'co-remove');
-   rm.setAttribute('aria-label','Quitar a '+p.name);li.append(who,rm);list.append(li);
- }
- s.append(list);return s;
+   t.append(thead,tb);table.replaceChildren(t);
+   const m=more(Math.min(limit,rows.length),rows.length,()=>{limit+=PAGE;draw()});if(m)table.append(m);
+ };
+ q.append(search('Buscar persona en el plan','',v=>{term=v.trim().toLowerCase();limit=PAGE;draw()}));
+ wrap.append(q,table);draw();
+ return wrap;
 }
 
-/** Panel principal de la empresa. */
-export async function companyPanel({db,orgs,org,onOrg,goLearning}){
- const people=summarize(await read(db.rpc('org_report',{oid:org.id})));
- const s=box();s.className='company';
- const head=el('div',null,'co-head'),title=box(el('small','🏢 Panel de la empresa','eyebrow'),el('h1',org.name));
- const tools=el('div',null,'co-tools');
- if(orgs.length>1){
-   const pick=el('select');pick.setAttribute('aria-label','Empresa');
-   for(const o of orgs){const op=el('option',o.name);op.value=o.id;op.selected=o.id===org.id;pick.append(op)}
-   pick.onchange=()=>onOrg(pick.value);tools.append(pick);
+function checklist(name,items,selected,{counts,searchable}={}){
+ const box_=el('div',null,'co-check');const list=el('div',null,'co-check-list');
+ const paint=term=>{list.replaceChildren();
+   const shown=items.filter(([v,t])=>!term||t.toLowerCase().includes(term)||v.includes(term));
+   for(const [v,t,extra] of shown.slice(0,200)){
+     const l=el('label',null,'co-opt'),i=el('input');i.type='checkbox';i.name=name;i.value=v;i.checked=selected.has(v);
+     i.onchange=()=>{i.checked?selected.add(v):selected.delete(v);box_.dispatchEvent(new Event('pick',{bubbles:true}))};
+     const txt=el('span');txt.append(el('span',t));if(extra)txt.append(el('small',extra));l.append(i,txt);list.append(l);
+   }
+   if(!shown.length)list.append(el('small','Nada coincide.','muted'));
+   if(shown.length>200)list.append(el('small','Mostrando 200 de '+shown.length+': buscá para encontrar el resto.','muted'));
+ };
+ if(searchable)box_.append(search('Buscar',"",v=>paint(v.trim().toLowerCase())));
+ box_.append(list);paint('');return box_;
+}
+
+async function planForm(ctx,plan){
+ const {db,org,people,reload,redraw}=ctx,wrap=el('div',null,'co-pane');
+ const available=await read(db.rpc('org_plan_courses_available',{oid:org.id}));
+ const f=el('form',null,'co-form');
+ const name=el('input');name.required=true;name.maxLength=120;name.value=plan?.name||'';name.placeholder='Por ejemplo: Inducción 2027';
+ const desc=el('textarea');desc.rows=2;desc.maxLength=1000;desc.value=plan?.description||'';desc.placeholder='Para qué es el plan (opcional)';
+ const due=el('input');due.type='date';due.value=plan?.due_on||'';
+ const lab=(t,input,hint)=>{const l=el('label',null,'co-field');l.append(el('span',t),input);if(hint)l.append(el('small',hint,'muted'));return l};
+ const row=el('div',null,'co-form-row');row.append(lab('Nombre del plan',name),lab('Fecha límite (opcional)',due));
+ f.append(el('h2',plan?'Editar plan':'Nuevo plan de capacitación'),row,lab('Descripción',desc));
+
+ // A quién
+ const areas=new Set(plan?.areas||[]),roles=new Set(plan?.roles||[]),emails=new Set(plan?.emails||[]);
+ let all=plan?plan.all_members:true;
+ const who=el('fieldset',null,'co-block');who.append(el('legend','¿A quién se asigna?'));
+ const modes=el('div',null,'co-modes');
+ const mode=(v,t)=>{const l=el('label',null,'co-mode'),i=el('input');i.type='radio';i.name='scope';i.value=v;i.checked=(v==='all')===all;i.onchange=()=>{all=v==='all';pick.hidden=all;update()};l.append(i,el('span',t));return l};
+ modes.append(mode('all','Toda la empresa'),mode('some','Elegir sectores, puestos o personas'));
+ const pick=el('div',null,'co-pick');pick.hidden=all;
+ const count=(key,v)=>people.filter(p=>p[key]===v).length;
+ const col=(t,node)=>{const d=el('div',null,'co-pick-col');d.append(el('h4',t),node);return d};
+ const areaList=distinct(people,'area'),roleList=distinct(people,'role');
+ pick.append(col('Sectores',areaList.length?checklist('area',areaList.map(a=>[a,a,plural(count('area',a),'persona','personas')]),areas):el('small','Cargá el sector en la nómina para usarlo.','muted')),
+   col('Puestos',roleList.length?checklist('role',roleList.map(a=>[a,a,plural(count('role',a),'persona','personas')]),roles):el('small','Cargá el puesto en la nómina para usarlo.','muted')),
+   col('Personas',checklist('email',people.map(p=>[p.email,p.name,[p.area,p.role].filter(Boolean).join(' · ')||p.email]),emails,{searchable:true})));
+ const reach=el('p',null,'co-reach');reach.setAttribute('role','status');
+ who.append(modes,pick,reach);f.append(who);
+
+ // Cursos
+ const chosen=new Set(plan?.courses||[]);
+ const cs=el('fieldset',null,'co-block');cs.append(el('legend','Cursos del plan'));
+ if(!available.length)cs.append(el('p','No hay cursos disponibles: los planes usan cursos con inscripción abierta o que dictes vos.','muted'));
+ else cs.append(checklist('course',available.map(c=>[c.id,c.title,plural(c.activities,'actividad','actividades')]),chosen,{searchable:available.length>8}),
+   el('small','Solo aparecen los cursos con inscripción abierta o que dictás vos.','muted'));
+ f.append(cs);
+ const update=()=>{
+   const draft={all_members:all,areas:[...areas],roles:[...roles],emails:[...emails]};
+   const t=all||areas.size||roles.size||emails.size?targets(draft,people):[];
+   const noAcc=t.filter(p=>!p.account).length;
+   reach.textContent=t.length?'Se asigna a '+plural(t.length,'persona','personas')+(noAcc?' ('+noAcc+' todavía sin cuenta: se inscriben al entrar)':'')+' · '+plural(chosen.size,'curso','cursos'):'Elegí a quién se asigna.';
+ };
+ f.addEventListener('pick',update);update();
+
+ const save=el('button',plan?'Guardar cambios':'Crear plan e inscribir','primary');save.type='submit';
+ const actions=el('div',null,'co-actions');actions.append(save,btn('Cancelar',()=>{state.plan=plan?plan.id:null;redraw()}));
+ f.append(actions);
+ f.onsubmit=async e=>{
+   e.preventDefault();save.disabled=true;
+   try{
+     if(!chosen.size)throw new Error('Elegí al menos un curso.');
+     if(!all&&!areas.size&&!roles.size&&!emails.size)throw new Error('Elegí a quién se asigna el plan.');
+     const id=await read(db.rpc('org_save_plan',{oid:org.id,pid:plan?.id||null,plan_name:name.value.trim(),plan_description:desc.value.trim(),plan_due:due.value||null,
+       plan_all:all,plan_areas:all?[]:[...areas],plan_roles:all?[]:[...roles],plan_emails:all?[]:[...emails],course_ids:available.filter(c=>chosen.has(c.id)).map(c=>c.id)}));
+     state.plan=id;await reload();message(plan?'Plan guardado.':'Plan creado: ya están inscriptas las personas que tienen cuenta.');
+   }catch(err){message(err.message)}finally{save.disabled=false}
+ };
+ wrap.append(f);return wrap;
+}
+
+// ---------- Nómina y carga masiva ----------
+const HEADERS={email:['correo','email','e-mail','mail','correo electronico'],name:['nombre','nombre y apellido','apellido y nombre','empleado','name'],
+ area:['sector','area','departamento','gerencia'],role:['puesto','cargo','rol','posicion','role']};
+const norm=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const isMail=s=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)&&s.length<=200;
+/** CSV con ; , o tabulación (con comillas), con o sin encabezados. */
+export function parseRoster(text){
+ const first=text.split(/\r?\n/).find(l=>l.trim())||'';
+ const sep=[';','\t',','].map(s=>[s,first.split(s).length]).sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){
+   const ch=text[i];
+   if(quoted){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else quoted=false}else cell+=ch;continue}
+   if(ch==='"'&&!cell)quoted=true;else if(ch===sep){row.push(cell);cell=''}
+   else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}
+   else cell+=ch;
  }
+ row.push(cell);rows.push(row);
+ const clean=rows.map(r=>r.map(c=>c.replace(/^﻿/,'').trim())).filter(r=>r.some(Boolean));
+ let cols={email:0,name:1,area:2,role:3},start=0;
+ if(clean.length&&!clean[0].some(isMail)){
+   const h=clean[0].map(norm),found={};
+   for(const [k,names] of Object.entries(HEADERS)){const i=h.findIndex(x=>names.includes(x));if(i>=0)found[k]=i}
+   if(found.email!==undefined){cols={email:found.email,name:found.name??-1,area:found.area??-1,role:found.role??-1};start=1}
+ }
+ const seen=new Set(),out=[];
+ for(const [n,r] of clean.slice(start).entries()){
+   const get=i=>i>=0?(r[i]||'').trim():'';
+   const email=get(cols.email).toLowerCase(),item={line:n+start+1,email,name:get(cols.name).slice(0,100),area:get(cols.area).slice(0,80),role:get(cols.role).slice(0,80)};
+   item.problem=!email?'Falta el correo':!isMail(email)?'Correo inválido':seen.has(email)?'Repetido en el archivo':'';
+   seen.add(email);out.push(item);
+ }
+ return out;
+}
+
+function bulkImport(ctx){
+ const {db,org,people,reload}=ctx;
+ const known=new Set(people.map(p=>p.email));
+ const card=el('div',null,'co-card');
+ card.append(el('h3','📥 Carga masiva de empleados'),
+   el('p','Subí un CSV (desde Excel: Archivo › Guardar como › CSV) o pegá las filas. Columnas: correo, nombre, sector y puesto. Si el correo ya está, se actualizan sus datos.','muted'));
+ const tools=el('div',null,'co-actions');
+ const file=el('input');file.type='file';file.accept='.csv,.txt,text/csv,text/plain';file.className='co-file';file.setAttribute('aria-label','Archivo CSV de empleados');
+ tools.append(file,btn('⬇ Plantilla',()=>download('plantilla-empleados.csv',csvText([['correo','nombre','sector','puesto'],['ana.gomez@empresa.com','Ana Gómez','Ventas','Vendedora'],['bruno.diaz@empresa.com','Bruno Díaz','Operaciones','Supervisor']]))));
+ const ta=el('textarea');ta.rows=4;ta.placeholder='correo;nombre;sector;puesto\nana.gomez@empresa.com;Ana Gómez;Ventas;Vendedora';ta.setAttribute('aria-label','Filas a importar');
+ const preview=el('div',null,'co-preview');preview.setAttribute('aria-live','polite');
+ let items=[];
+ const show=()=>{
+   items=parseRoster(ta.value);preview.replaceChildren();
+   if(!items.length)return;
+   const ok=items.filter(i=>!i.problem),bad=items.filter(i=>i.problem),upd=ok.filter(i=>known.has(i.email));
+   const sum=el('div',null,'co-preview-sum');
+   sum.append(chip(plural(ok.length-upd.length,'nueva','nuevas'),'approved'),chip(plural(upd.length,'se actualiza','se actualizan'),'progress'));
+   if(bad.length)sum.append(chip(plural(bad.length,'fila con error','filas con error'),'warn'));
+   const t=el('table',null,'co-mini'),h=el('tr');for(const x of ['Fila','Correo','Nombre','Sector','Puesto',''])h.append(el('th',x));
+   const head=el('thead');head.append(h);const body=el('tbody');
+   for(const i of [...bad,...ok].slice(0,30)){
+     const tr=el('tr');if(i.problem)tr.className='bad';
+     for(const v of [i.line,i.email,i.name,i.area,i.role])tr.append(el('td',String(v||'—')));
+     tr.append(el('td',i.problem||(known.has(i.email)?'Actualiza':'Nueva')));body.append(tr);
+   }
+   t.append(head,body);
+   const go=btn('Importar '+plural(ok.length,'persona','personas'),async()=>{
+     if(!ok.length)throw new Error('No hay filas válidas para importar.');
+     let added=0,updated=0,failed=0;
+     for(let i=0;i<ok.length;i+=1000){
+       const res=await read(db.rpc('org_add_members',{oid:org.id,rows:ok.slice(i,i+1000).map(({email,name,area,role})=>({email,name,area,role}))}));
+       for(const r of res||[])r.status==='added'?added++:r.status==='updated'?updated++:failed++;
+     }
+     ta.value='';file.value='';items=[];
+     await reload();message('Importación lista: '+plural(added,'nueva','nuevas')+', '+plural(updated,'actualizada','actualizadas')+(failed?', '+failed+' no se pudieron cargar (límite de 5000 o correo inválido)':'')+'.');
+   },'primary');
+   go.disabled=!ok.length;
+   preview.append(sum,t);if(items.length>30)preview.append(el('small','Se muestran 30 de '+items.length+' filas.','muted'));
+   if(bad.length)preview.append(el('small','Las filas con error no se importan: corregilas en el archivo y volvé a subirlo.','muted'));
+   preview.append(go);
+ };
+ ta.oninput=show;
+ file.onchange=async()=>{const f=file.files[0];if(!f)return;if(f.size>2e6){message('El archivo pesa más de 2 MB: dividilo en partes.');return}
+   let text=await f.text();if(/�/.test(text)){const buf=await f.arrayBuffer();text=new TextDecoder('windows-1252').decode(buf)}ta.value=text;show()};
+ card.append(tools,ta,preview);return card;
+}
+
+function rosterTab(ctx){
+ const {db,org,people,reload,redraw}=ctx,wrap=el('div',null,'co-pane');
+ wrap.append(bulkImport(ctx));
+ const q=state.rosterQ.trim().toLowerCase();
+ const list=people.filter(p=>!q||p.name.toLowerCase().includes(q)||p.email.includes(q)||p.area.toLowerCase().includes(q)||p.role.toLowerCase().includes(q));
+ const head=el('div',null,'co-pane-head');
+ head.append(el('h3',plural(people.length,'persona en la nómina','personas en la nómina')),
+   btn('⬇ Exportar nómina',()=>download('nomina-'+slug(org.name)+'.csv',csvText([['correo','nombre','sector','puesto','tiene cuenta'],...people.map(p=>[p.email,p.name,p.area,p.role,p.account?'Sí':'No'])]))));
+ const bar=el('div',null,'co-filters');bar.append(search('Buscar en la nómina',state.rosterQ,v=>{state.rosterQ=v;state.rosterLimit=PAGE;redraw(true)}));
+ const ul=el('ul',null,'co-roster');
+ for(const p of list.slice(0,state.rosterLimit)){
+   const li=el('li'),who=el('div',null,'co-who');who.append(el('strong',p.name),el('small',p.email));
+   const where=el('div',null,'co-where');where.append(el('span',p.area||'—'),el('small',p.role||''));
+   const rm=btn('🗑',async()=>{
+     if(!confirm('¿Quitar a '+p.name+' de la nómina? Deja de aparecer en este panel y en sus planes; su cuenta y sus cursos no cambian.'))return;
+     await read(db.rpc('org_remove_member',{oid:org.id,member_email:p.email}));await reload();message(p.name+' ya no está en la nómina.');
+   },'co-remove ico-only');
+   rm.setAttribute('aria-label','Quitar a '+p.name);rm.title='Quitar de la nómina';
+   li.append(who,where,p.account?chip('Con cuenta','approved'):chip('Sin cuenta','neutral'),rm);ul.append(li);
+ }
+ if(!list.length)ul.append(el('li','Nadie coincide con la búsqueda.','muted'));
+ wrap.append(head,bar,ul);
+ const m=more(Math.min(state.rosterLimit,list.length),list.length,()=>{state.rosterLimit+=PAGE;redraw()});if(m)wrap.append(m);
+ return wrap;
+}
+
+// ---------- Panel ----------
+export async function companyPanel({db,orgs,org,onOrg,goLearning}){
+ if(lastOrg!==org.id){state={...state,q:'',area:'',role:'',status:'',plan:null,limit:PAGE,rosterQ:'',rosterLimit:PAGE};lastOrg=org.id}
+ const people=summarize(await read(db.rpc('org_report',{oid:org.id})));
+ let plans=[],plansError=null,courseNames=new Map();
+ for(const p of people)for(const c of p.courses)courseNames.set(c.id,c.title);
+ const {data:planRows,error}=await db.from('org_plans').select('id,name,description,due_on,all_members,areas,roles,emails,created_at').eq('org_id',org.id).order('created_at');
+ if(error)plansError=error;
+ else if(planRows.length){
+   const {data:pc}=await db.from('org_plan_courses').select('plan_id,course_id,position').in('plan_id',planRows.map(p=>p.id)).order('position');
+   const ids=[...new Set((pc||[]).map(x=>x.course_id))].filter(id=>!courseNames.has(id));
+   if(ids.length){const {data:cs}=await db.from('courses').select('id,title').in('id',ids);for(const c of cs||[])courseNames.set(c.id,c.title)}
+   plans=planRows.map(p=>({...p,areas:p.areas||[],roles:p.roles||[],emails:p.emails||[],courses:(pc||[]).filter(x=>x.plan_id===p.id).map(x=>x.course_id)}));
+ }
+ const courseTitle=id=>courseNames.get(id)||'Curso eliminado';
+
+ const s=box();s.className='company';
+ const head=el('div',null,'co-head'),title=el('div');
+ title.append(el('small','🏢 Panel de la empresa','co-eyebrow'),el('h1',org.name));
+ const tools=el('div',null,'co-tools');
+ if(orgs.length>1)tools.append(select('Empresa',orgs.map(o=>[o.id,o.name]),org.id,onOrg));
  tools.append(btn('🎓 Mi aprendizaje',goLearning));
  head.append(title,tools);s.append(head);
 
  const enrol=people.flatMap(p=>p.courses),withAccount=people.filter(p=>p.account).length;
  const avg=enrol.length?Math.round(enrol.reduce((t,c)=>t+pct(c.done,c.total),0)/enrol.length):0;
  const late=people.filter(p=>p.status==='late').length;
+ const overduePlans=plans.reduce((n,pl)=>n+planStats(pl,people).overdue,0);
  const stats=el('div',null,'co-stats');
- stats.append(stat(people.length,'Empleados en la nómina',withAccount+' con cuenta en el campus'),
-   stat(enrol.length,'Inscripciones',new Set(enrol.map(c=>c.id)).size+' cursos distintos'),
-   stat(avg+'%','Avance medio','de los cursos en los que están inscriptos'),
-   stat(enrol.filter(c=>c.approved).length,'Cursos aprobados',enrol.length?pct(enrol.filter(c=>c.approved).length,enrol.length)+'% de las inscripciones':null),
-   stat(late,'Inactivos','sin ingresar hace más de '+INACTIVE_DAYS+' días',late>0));
+ stats.append(stat(people.length,'Empleados',withAccount+' con cuenta'),
+   stat(plans.length,'Planes',plural(new Set(enrol.map(c=>c.id)).size,'curso en uso','cursos en uso')),
+   stat(avg+'%','Avance medio',plural(enrol.length,'inscripción','inscripciones')),
+   stat(enrol.filter(c=>c.approved).length,'Aprobados',enrol.length?pct(enrol.filter(c=>c.approved).length,enrol.length)+'% de las inscripciones':null),
+   stat(late,'Inactivos','+'+INACTIVE_DAYS+' días sin entrar',late>0),
+   stat(overduePlans,'Vencidos','planes sin completar a tiempo',overduePlans>0));
  s.append(stats);
 
- const tabs=el('div',null,'tabs co-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Secciones del panel');
- const panel=el('div',null,'co-panel');
+ const tabs=el('div',null,'co-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Secciones del panel');
+ const panel=el('div',null,'co-panel');panel.setAttribute('role','tabpanel');
  const reload=async()=>{const fresh=await companyPanel({db,orgs,org,onOrg,goLearning});s.replaceWith(fresh)};
- const filters=el('div',null,'co-filters');
- const search=el('input');search.type='search';search.placeholder='Buscar por nombre o correo';search.value=state.q;search.setAttribute('aria-label','Buscar empleado');
- const areaSel=el('select');areaSel.setAttribute('aria-label','Área');
- for(const a of ['',...new Set(people.map(p=>p.area).filter(Boolean))].sort()){const o=el('option',a||'Todas las áreas');o.value=a;o.selected=a===state.area;areaSel.append(o)}
- const statusSel=el('select');statusSel.setAttribute('aria-label','Estado');
- for(const [k,[t]] of [['',['Todos los estados']],...Object.entries(STATUS)]){const o=el('option',t);o.value=k;o.selected=k===state.status;statusSel.append(o)}
- const exportBtn=btn('⬇ Descargar CSV',()=>download('avance-'+org.name.toLowerCase().replace(/[^a-z0-9]+/gi,'-')+'.csv',csv(filtered(people))));
- exportBtn.title='Descarga el avance de los empleados filtrados (se abre con Excel o Google Sheets).';
- filters.append(search,areaSel,statusSel,exportBtn);
- function draw(){
-   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.tab===state.tab));
-   filters.hidden=state.tab==='Nómina';
-   const list=filtered(people);
-   panel.replaceChildren(state.tab==='Empleados'?employeeList(list):state.tab==='Cursos'?courseList(list):roster(db,org,people,reload));
+ const ctx={db,org,people,plans,plansError,courseTitle,reload,redraw:null};
+ async function draw(keepFocus){
+   const focused=keepFocus&&document.activeElement?.type==='search'?document.activeElement.getAttribute('aria-label'):null;
+   const pos=focused?document.activeElement.selectionStart:0;
+   for(const b of tabs.children){const on=b.dataset.tab===state.tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
+   const view=state.tab==='Avance'?progressTab(people,org,draw):state.tab==='Planes'?await plansTab(ctx):state.tab==='Cursos'?coursesTab(people):rosterTab(ctx);
+   panel.replaceChildren(await view);
+   if(focused){const i=panel.querySelector('input[aria-label="'+focused+'"]');if(i){i.focus();i.setSelectionRange(pos,pos)}}
  }
- for(const [t,icon] of [['Empleados','👥'],['Cursos','🎓'],['Nómina','✎']]){
-   const b=el('button',icon+' '+t);b.type='button';b.dataset.tab=t;b.onclick=()=>{state.tab=t;draw()};tabs.append(b);
+ ctx.redraw=k=>draw(k).catch(e=>message(e.message));
+ for(const [t,icon,n] of [['Avance','👥',people.length],['Planes','☰',plans.length],['Cursos','🎓',new Set(enrol.map(c=>c.id)).size],['Nómina','✎',null]]){
+   const b=el('button',icon+' '+t,'co-tab');b.type='button';b.setAttribute('role','tab');b.dataset.tab=t;
+   if(n)b.append(el('span',String(n),'co-tab-n'));
+   b.onclick=()=>{state.tab=t;if(t!=='Planes')state.plan=null;ctx.redraw()};tabs.append(b);
  }
- search.oninput=()=>{state.q=search.value;draw()};
- areaSel.onchange=()=>{state.area=areaSel.value;draw()};
- statusSel.onchange=()=>{state.status=statusSel.value;draw()};
- if(!people.length&&state.tab!=='Nómina')state.tab='Nómina';
- s.append(tabs,filters,panel);draw();
+ tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const bs=[...tabs.children],i=bs.findIndex(b=>b.dataset.tab===state.tab);
+   const n=bs[(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length];state.tab=n.dataset.tab;ctx.redraw();setTimeout(()=>tabs.querySelector('[aria-selected=true]')?.focus(),50)};
+ if(!people.length&&state.tab==='Avance')state.tab='Nómina';
+ s.append(tabs,panel);await draw();
  s.append(el('p','Este panel muestra solo avance, promedios, aprobaciones e ingresos. Las respuestas, entregas y mensajes de cada persona quedan entre ella y sus docentes.','co-privacy muted'));
  return s;
 }

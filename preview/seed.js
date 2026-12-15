@@ -4,7 +4,7 @@ export const USERS={
  alumno:{id:'u-alumno',email:'alumno@campus.test'},
  empresa:{id:'u-empresa',email:'rrhh@campus.test'}
 };
-export const SEED_VERSION=3;
+export const SEED_VERSION=4;
 const others=[['u-ana','ana.gomez@campus.test'],['u-bruno','bruno.diaz@campus.test'],['u-carla','carla.rios@campus.test'],['u-dario','dario.paz@campus.test'],['u-elena','elena.sosa@campus.test'],['u-fede','federico.luna@campus.test'],['u-helena','helena.mir@campus.test']];
 
 const day=86400000;
@@ -117,15 +117,20 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
  // Empresa de ejemplo con su responsable de RR. HH. y la nómina (incluye al alumno de la demo).
  const organizations=[{id:'o-andes',name:'Grupo Andes',created_at:ago(60)}];
  const org_admins=[{org_id:'o-andes',user_id:USERS.empresa.id}];
- const org_members=[['alumno@campus.test','Alumno de la demo','Marketing'],['ana.gomez@campus.test','Ana Gómez','Ventas'],['bruno.diaz@campus.test','Bruno Díaz','Operaciones'],
-   ['carla.rios@campus.test','Carla Ríos','Ventas'],['dario.paz@campus.test','Darío Paz','Operaciones'],['elena.sosa@campus.test','Elena Sosa','Recursos Humanos'],
-   ['federico.luna@campus.test','Federico Luna','Sistemas'],['helena.mir@campus.test','Helena Mir','Recursos Humanos'],['gaston.vera@campus.test','Gastón Vera','Logística']]
-   .map(([email,full_name,area],i)=>({org_id:'o-andes',email,full_name,area,added_at:ago(40-i)}));
+ const org_members=[['alumno@campus.test','Alumno de la demo','Marketing','Analista'],['ana.gomez@campus.test','Ana Gómez','Ventas','Vendedora'],['bruno.diaz@campus.test','Bruno Díaz','Operaciones','Supervisor'],
+   ['carla.rios@campus.test','Carla Ríos','Ventas','Jefa de ventas'],['dario.paz@campus.test','Darío Paz','Operaciones','Operario'],['elena.sosa@campus.test','Elena Sosa','Recursos Humanos','Analista'],
+   ['federico.luna@campus.test','Federico Luna','Sistemas','Desarrollador'],['helena.mir@campus.test','Helena Mir','Recursos Humanos','Gerenta'],['gaston.vera@campus.test','Gastón Vera','Logística','Operario']]
+   .map(([email,full_name,area,role_title],i)=>({org_id:'o-andes',email,full_name,area,role_title,added_at:ago(40-i)}));
+ const dayOn=n=>new Date(Date.now()+n*day).toISOString().slice(0,10);
+ const org_plans=[
+   {id:'pl-ind',org_id:'o-andes',name:'Inducción 2027',description:'Formación inicial para toda la empresa.',due_on:dayOn(20),all_members:true,areas:[],roles:[],emails:[],created_at:ago(30),updated_at:ago(30)},
+   {id:'pl-ven',org_id:'o-andes',name:'Planificación comercial',description:'Para el equipo de Ventas.',due_on:dayOn(-3),all_members:false,areas:['Ventas'],roles:[],emails:[],created_at:ago(25),updated_at:ago(25)}];
+ const org_plan_courses=[{plan_id:'pl-ind',course_id:C,position:1},{plan_id:'pl-ven',course_id:C,position:1}];
  // Comisiones del curso de ejemplo.
  const course_groups=[{id:'g-man',course_id:C,name:'Comisión mañana',created_at:ago(30)},{id:'g-noc',course_id:C,name:'Comisión noche',created_at:ago(30)}];
  const group_members=[['u-ana','g-man'],['u-bruno','g-man'],['u-carla','g-noc'],['u-dario','g-noc']].map(([student_id,group_id])=>({course_id:C,student_id,group_id}));
  return {
-   seed_version:SEED_VERSION,organizations,org_admins,org_members,course_groups,group_members,course_keys:{[D]:'DATOS'},
+   seed_version:SEED_VERSION,organizations,org_admins,org_members,org_plans,org_plan_courses,course_groups,group_members,course_keys:{[D]:'DATOS'},
    courses:[
      {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,step_lock:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},enrol_mode:'open',cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf'},
      {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción con clave. En la demo, la clave es DATOS.',enrol_mode:'key',created_at:ago(60),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}

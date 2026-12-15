@@ -66,6 +66,8 @@ function visible(table,row){
    case 'group_members':return row.student_id===uid()||teaches(row.course_id);
    case 'organizations':return manages(row.id);
    case 'org_members':return manages(row.org_id);
+   case 'org_plans':return manages(row.org_id);
+   case 'org_plan_courses':{const p=(data.org_plans||[]).find(x=>x.id===row.plan_id);return !!p&&manages(p.org_id)}
    case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
    default:return true;
  }
@@ -180,7 +182,7 @@ const rpc={
    const published=a=>!a.available_at||Date.parse(a.available_at)<=Date.now();
    const rows=[];
    for(const m of data.org_members.filter(x=>x.org_id===oid)){
-     const sid=ids.get(m.email)||null,base={email:m.email,full_name:m.full_name,area:m.area,has_account:!!sid};
+     const sid=ids.get(m.email)||null,base={email:m.email,full_name:m.full_name,area:m.area,role_title:m.role_title||'',has_account:!!sid};
      const enrol=sid?data.enrolments.filter(e=>e.student_id===sid):[];
      if(!enrol.length){rows.push({...base,course_id:null,course_title:null,enrolled_at:null,total:0,done:0,average:null,approved:false,last_seen:null});continue}
      for(const e of enrol){
@@ -207,6 +209,57 @@ const rpc={
    else data.org_members.push({org_id:oid,email,full_name:member_name.trim(),area:member_area.trim(),added_at:now()});
    save();return ok(null);
  },
+ // Migración 021: carga masiva y planes de capacitación.
+ org_add_members({oid,rows}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   if(!Array.isArray(rows)||rows.length>1000)return fail('Cargá hasta 1000 personas por vez');
+   const out=[];
+   for(const r of rows){
+     const email=String(r.email||'').trim().toLowerCase();
+     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){out.push({email,status:'invalid'});continue}
+     const old=data.org_members.find(m=>m.org_id===oid&&m.email===email),v=k=>String(r[k]||'').trim();
+     if(old){if(v('name'))old.full_name=v('name');if(v('area'))old.area=v('area');if(v('role'))old.role_title=v('role');out.push({email,status:'updated'})}
+     else if(data.org_members.filter(m=>m.org_id===oid).length>=5000)out.push({email,status:'full'});
+     else{data.org_members.push({org_id:oid,email,full_name:v('name'),area:v('area'),role_title:v('role'),added_at:now()});out.push({email,status:'added'})}
+   }
+   save();return ok(out);
+ },
+ org_plan_courses_available({oid}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   return ok(data.courses.filter(c=>(c.enrol_mode||'open')==='open'||c.owner_id===uid()).map(c=>({id:c.id,title:c.title,summary:(c.summary||'').slice(0,200),activities:data.activities.filter(a=>a.course_id===c.id).length})).sort((a,b)=>a.title.localeCompare(b.title)));
+ },
+ org_plan_enrol({pid}){
+   const p=(data.org_plans||[]).find(x=>x.id===pid);if(!p||!manages(p.org_id))return fail('No administrás este plan');
+   const ids=new Map([...Object.values(USERS).map(u=>[u.email,u.id]),...Object.entries(data.extraUsers||{}).map(([id,e])=>[e,id])]);
+   let n=0;
+   for(const m of data.org_members.filter(m=>m.org_id===p.org_id&&(p.all_members||p.areas.includes(m.area)||p.roles.includes(m.role_title)||p.emails.includes(m.email)))){
+     const sid=ids.get(m.email);if(!sid)continue;
+     for(const pc of data.org_plan_courses.filter(x=>x.plan_id===pid)){
+       const c=data.courses.find(x=>x.id===pc.course_id);if(!c||c.owner_id===sid)continue;
+       if(!data.enrolments.some(e=>e.course_id===pc.course_id&&e.student_id===sid)){data.enrolments.push({course_id:pc.course_id,student_id:sid,enrolled_at:now()});n++}
+     }
+   }
+   save();return ok(n);
+ },
+ org_save_plan({oid,pid,plan_name,plan_description,plan_due,plan_all,plan_areas,plan_roles,plan_emails,course_ids}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   if(!String(plan_name||'').trim())return fail('Poné un nombre al plan');
+   if(!course_ids?.length)return fail('Elegí al menos un curso');
+   if(!plan_all&&!plan_areas.length&&!plan_roles.length&&!plan_emails.length)return fail('Elegí a quién se asigna');
+   if(course_ids.some(id=>{const c=data.courses.find(x=>x.id===id);return !c||((c.enrol_mode||'open')!=='open'&&c.owner_id!==uid())}))return fail('Solo podés usar cursos con inscripción abierta o que dictes vos');
+   data.org_plans??=[];data.org_plan_courses??=[];
+   const row={org_id:oid,name:plan_name.trim(),description:plan_description||'',due_on:plan_due||null,all_members:!!plan_all,areas:plan_areas||[],roles:plan_roles||[],emails:(plan_emails||[]).map(e=>e.toLowerCase()),updated_at:now()};
+   let id=pid;
+   if(pid){const p=data.org_plans.find(x=>x.id===pid&&x.org_id===oid);if(!p)return fail('No existe ese plan');Object.assign(p,row)}
+   else{id='pl-'+Math.random().toString(36).slice(2,10);data.org_plans.push({id,...row,created_at:now()})}
+   data.org_plan_courses=data.org_plan_courses.filter(x=>x.plan_id!==id).concat(course_ids.map((course_id,i)=>({plan_id:id,course_id,position:i+1})));
+   save();rpc.org_plan_enrol({pid:id});return ok(id);
+ },
+ org_delete_plan({pid}){
+   const p=(data.org_plans||[]).find(x=>x.id===pid);if(!p||!manages(p.org_id))return fail('No administrás este plan');
+   data.org_plans=data.org_plans.filter(x=>x.id!==pid);data.org_plan_courses=data.org_plan_courses.filter(x=>x.plan_id!==pid);save();return ok(null);
+ },
+ claim_org_plans(){return ok(0)},
  org_remove_member({oid,member_email}){
    if(!manages(oid))return fail('No administrás esta empresa');
    data.org_members=data.org_members.filter(m=>!(m.org_id===oid&&m.email===String(member_email).trim().toLowerCase()));save();return ok(null);
