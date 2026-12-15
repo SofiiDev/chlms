@@ -165,6 +165,18 @@ Todas admiten una imagen en el enunciado y una explicación que se muestra al co
 
 Antes de usarlas, corré `supabase/migrations/018_question_types.sql`. La migración agrega `evaluate_answers` y amplía `split_items`. `evaluate_test` sigue funcionando para lo ya publicado. Sin la migración solo se guardan preguntas de opción única.
 
+## Sitio: presentación, campus y demos
+
+El sitio publicado tiene tres partes:
+
+- **`/`, la presentación comercial** (`src/landing.html`): para qué sirve, cómo funciona, recorrido por funciones, personalización, capacidad y la plataforma empresa (próximamente). Para mostrar el botón «Quiero mi campus», completá `CONTACT_EMAIL` al final del archivo.
+- **`/campus/`, el campus real**, con Supabase.
+- **`/demo/?as=docente` y `/demo/?as=alumno`, las demos públicas.** Son el campus completo sobre el Supabase simulado de `preview/`, con datos de ejemplo que quedan solo en el navegador de cada visitante. La barra inferior cambia de rol, reinicia los datos y vuelve a la presentación.
+
+Los enlaces viejos de verificación de certificados (`/?cert=…`) y los enlaces de confirmación de Supabase que lleguen a `/` se redirigen al campus. En Supabase, en **Authentication → URL Configuration**, conviene poner `https://<tu-sitio>/campus/` como Site URL.
+
+Para probarlo localmente: `npm start` (construye y sirve `/`, `/campus/` y `/demo/` en http://localhost:4173).
+
 ## Diseñador de cursos e importación
 
 `tools/disenador-de-cursos.html` es una página independiente (sin servidor ni claves) para armar un curso completo:
