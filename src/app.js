@@ -14,10 +14,10 @@ import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
 import {icon} from './icons.js';
 import {answerField,questionPaths,evaluate} from './questions.js';
-import {importPanel} from './importer.js';
 import {companyAccess,companyPanel} from './company.js';
 import {participantsPanel} from './participants.js';
 import {rubricTable} from './rubric.js';
+import {startTour} from './tour.js';
 import {renderBlocks,blockPaths,driveViewer,readInline} from './blocks.js';
 import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
 const certCode=new URLSearchParams(location.search).get('cert');
@@ -34,6 +34,36 @@ let editing=null;
 let fitOutline=null;addEventListener('resize',()=>fitOutline?.());
 
 let showStudentHome=null,studentTab='Mis cursos';
+// Recorrido interactivo «Cómo se crea un curso»: pasos en la pantalla de cursos y dentro del aula.
+let pendingTour=null;
+const openFold=sel=>{const d=document.querySelector(sel);if(d)d.open=true};
+const findButton=(sel,text)=>()=>[...document.querySelectorAll(sel)].find(b=>b.textContent.includes(text));
+function homeTour(){
+ const tile=[...document.querySelectorAll('.course-tile')].find(t=>t.querySelector('small')?.textContent==='Docente');
+ const id=tile?.dataset.course;
+ return [
+   {title:'Cómo se crea un curso',text:'Te muestro dónde se crea un curso, qué conviene completar y cómo se carga su contenido. Avanzá con «Siguiente» o con las flechas del teclado; Esc cierra la guía.'},
+   {target:'.create-course',before:()=>openFold('.create-course'),title:'1. Creá el curso',text:'Abrí «Crear un curso». Solo es obligatorio el nombre; la descripción breve es lo que se lee en el catálogo.'},
+   {target:'.create-course .intro-editor',title:'2. Portada y presentación',text:'Opcional, pero recomendable: una imagen de portada, un video de YouTube y un texto con objetivos, destinatarios y duración. Es lo que ve quien todavía no se inscribió.'},
+   {target:'.create-course form > button[type=submit]',title:'3. Guardalo',text:'Con «Crear curso» queda creado y vacío, listo para cargar unidades y actividades. Todo se puede editar después.'},
+   id?{target:tile.querySelector('.course-actions')||tile,title:'4. Entrá al aula',text:'«Abrir aula» te lleva a cargar el contenido y «Probar como alumno» te deja recorrerlo como un estudiante. Seguimos adentro.',action:['Seguir la guía dentro del aula',()=>{pendingTour=roomTour;return changeCourse(id)}]}
+     :{title:'4. Después, el aula',text:'Cuando crees el curso se abre su aula. Ahí tocá «Guía: cómo armar el curso» para seguir con unidades, actividades y fechas.'}
+ ];
+}
+function roomTour(){
+ const openOutline=()=>{document.querySelector('.mobile-outline')?.setAttribute('open','')};
+ return [
+   {target:'.course-hero',title:'Tu aula docente',text:'Desde acá armás el contenido. «Presentación del curso» muestra lo que ve un alumno antes de inscribirse.'},
+   {target:'.add-unit',before:openOutline,title:'1. Organizalo en unidades',text:'Un curso se divide en unidades. «Nueva unidad» crea una; «Editar unidad» la renombra, la reordena o le pone fecha de apertura.'},
+   {target:'.add-step',before:openOutline,title:'2. Cargá actividades',text:'En cada unidad, «Agregar actividad» crea lecciones por bloques, videos, tareas con entrega y rúbrica, autoevaluaciones, ejercicios o exámenes con tiempo.'},
+   {target:'.view-switch',title:'3. Probalo como alumno',text:'«Alumno de prueba» recorre el curso con una cuenta de prueba real: podés entregar y rendir sin tocar las notas de nadie. «Vista rápida» solo muestra cómo se ve.'},
+   {target:findButton('.tabs button','Calendario'),title:'4. Poné las fechas',text:'En Calendario programás publicaciones, entregas y la apertura de cada unidad. Cada alumno puede pasar esas fechas a Google Calendar o al calendario del iPhone.'},
+   {target:findButton('.tabs button','Calificaciones'),title:'5. Corregí y seguí el avance',text:'La libreta muestra notas por unidad, alertas de alumnos atrasados y la cola de entregas para corregir, con rúbrica si la tarea la tiene.'},
+   {target:findButton('summary.fold-with-icon','Participantes'),title:'6. Decidí quién se inscribe',text:'El curso puede ser abierto, con clave o cerrado. También inscribís por correo y armás grupos o comisiones.'},
+   {target:findButton('summary.fold-with-icon','Reglas'),title:'7. Reglas de avance',text:'Nota mínima para aprobar, unidades que se desbloquean al aprobar la anterior y avance paso a paso.'},
+   {title:'¡Listo para publicar!',text:'Con unidades, actividades y fechas cargadas, compartí el curso (o su clave) con tus alumnos. Podés volver a ver esta guía cuando quieras desde la portada del aula.'}
+ ];
+}
 // Plataforma empresa: empresas que administra el usuario y si se muestra su panel en lugar del aprendizaje.
 let companyOrgs=null,companyOrg=null,showCompany=true;
 function companyButton(){return companyOrgs?.length&&!testCourse?btn('🏢 Panel de la empresa',()=>{showCompany=true;return render()},'co-back'):null}
@@ -273,7 +303,11 @@ async function catalog(){
  const toCompany=companyButton();if(toCompany)s.prepend(toCompany);
  s.prepend(btn('← Mi aprendizaje',()=>{showStudentHome=true;studentTab='Mis cursos';return changeCourse(null)}));
  if(!testCourse&&!teachers.length)setMode('student');
- if(!testCourse&&teachers.length)s.append(fold('Crear un curso',courseForm()),fold('Importar un curso armado en el Diseñador',importPanel(db,id=>changeCourse(id))));
+ if(!testCourse&&teachers.length){
+   const create=fold('Crear un curso',courseForm());create.classList.add('create-course');
+   s.append(btn('🧭 Cómo se crea un curso',()=>startTour(homeTour()),'tour-button'),create);
+   if(!courses.some(c=>c.owner_id===user.id)&&!localStorage.getItem('chlms-tour-seen')){localStorage.setItem('chlms-tour-seen','1');pendingTour=homeTour}
+ }
  for(const own of (testCourse?[false]:[true,false])){
    const items=courses.filter(c=>(c.owner_id===user.id||mine.has(c.id))===own);
    if(!own&&!testCourse)s.append(el('h2','Catálogo del campus'));
@@ -316,7 +350,7 @@ async function catalog(){
      links.append(btn(label,enterCourse));
      links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(label,enterCourse,'primary'))));
      if(c.owner_id===user.id)links.append(btn('🧪 Probar como alumno',()=>startTestStudent(c),'test-button'));
-     tile.append(cover(c),info,links);
+     tile.dataset.course=c.id;tile.append(cover(c),info,links);
    }
    s.append(grid);
  }
@@ -892,6 +926,7 @@ async function classroom(id){
  const hero=box(el('small',eyebrow),el('h1',c.title),el('p',c.summary));hero.className='course-hero';
  if(c.cover_path){hero.classList.add('with-cover');hero.style.setProperty('--cover','url("'+showcase(c.cover_path)+'")')}
  hero.append(btn('▶ Presentación del curso',()=>showPresentation(c),'intro-button'));
+ if(mode==='teacher')hero.append(btn('🧭 Guía: cómo armar el curso',()=>startTour(roomTour()),'tour-button on-dark'));
  if(teacher&&!hasIntro(c))hero.append(el('small','Tip: agregá portada, video o presentación en «Título y descripción del curso».','hero-tip'));
  const tools=el('nav',null,'room-tools');
  tools.append(btn(testCourse?'← Mi aprendizaje':'← Mis cursos',()=>{studentTab='Mis cursos';if(testCourse)showStudentHome=true;return changeCourse(null)}));
@@ -929,7 +964,7 @@ async function render(){
    if(user&&companyOrgs===null)companyOrgs=await companyAccess(mainDb,user);
    const company=user&&!courseId&&!testCourse&&showCompany&&companyOrgs?.length;
    const screen=certCode?await verifyView(mainDb,certCode):!user?login():courseId?await classroom(courseId):company?await companyHome():await catalog();
-   if(n===version)app.replaceChildren(screen);
+   if(n===version){app.replaceChildren(screen);if(pendingTour){const t=pendingTour;pendingTour=null;setTimeout(()=>startTour(t()),400)}}
  }catch(e){
    if(n===version){app.replaceChildren(testCourse?btn('Volver a vista docente',exitTestStudent):btn('Volver al campus',()=>changeCourse(null)));message(e.message)}
  }

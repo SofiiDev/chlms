@@ -1098,17 +1098,6 @@ form,.card,details,.outline,.reader,.kpi,.grid .course-tile{border-color:var(--l
 .step-move{min-width:32px;min-height:32px;font-size:.85rem;border-radius:var(--r-sm)}
 .outline-toggle{min-width:36px;min-height:36px}
 @media(pointer:coarse){.step-move,.bx-tool{min-width:40px;min-height:40px}}
-/* Importar curso */
-.import-panel{display:grid;gap:10px}
-.import-panel>p{margin:0}
-.import-result:empty{display:none}
-.import-result .card{display:grid;gap:8px;margin:0}
-.import-result h4{margin:0;font-size:1.15rem}
-.import-chips{display:flex;flex-wrap:wrap;gap:6px}
-.import-chip{padding:4px 10px;border-radius:999px;background:#e3f1ea;color:#1f5f4e;font-weight:650;font-size:.85rem}
-.import-units{margin:0;padding-left:22px;color:var(--muted)}
-.import-error{margin:0;padding:10px 12px;border-radius:var(--r);background:var(--danger-soft);color:#7d2e12;font-weight:600}
-.import-result .primary{justify-self:start;min-height:44px}
 /* Íconos SVG de interfaz (reemplazan a los emojis) */
 .ui-ico{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;stroke-width:2}
 .ico-only .ui-ico{vertical-align:-.15em}
@@ -1186,3 +1175,28 @@ form,.card,details,.outline,.reader,.kpi,.grid .course-tile{border-color:var(--l
 button.rb-opt:hover{border-color:var(--line-strong,#a9bcae)}
 .rb-total{font-weight:650;margin:4px 0 0}
 @media(max-width:480px){.rb-level{grid-template-columns:minmax(0,1fr) 64px 44px}.rb-level>span{display:none}}
+
+/* Agenda → Google Calendar / iPhone */
+.cal-side{display:grid;gap:18px;align-content:start}
+.cal-day-row{flex-wrap:wrap}
+.cal-add{display:flex;flex-wrap:wrap;gap:6px}
+.cal-add-link{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;background:var(--surface,#fff);color:var(--brand,#1a413e);font-size:.8rem;font-weight:650;text-decoration:none}
+.cal-add-link:hover{border-color:var(--line-strong,#a9bcae);background:var(--soft,#f3f7f3)}
+.cal-export h3{display:flex;align-items:center;gap:8px;margin:0 0 6px}.cal-export p{margin:0 0 10px}
+.cal-export-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.cal-export-row button{min-height:44px}
+.cal-how{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:.9rem}
+@media(pointer:coarse){.cal-add-link{min-height:44px}}
+/* Recorrido interactivo */
+.tour-button{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 14px;font-weight:650;background:#eef0fb;border-color:#c9cdf0;color:#2f3470}
+.tour-button.on-dark{margin:10px 0 0 8px;background:#ffffff1f;border-color:#ffffff55;color:#fff}
+.tour-shade{position:fixed;inset:0;z-index:90;background:#0b1a1999}.tour-shade.with-spot{background:transparent}
+.tour-spot{position:fixed;z-index:91;border-radius:12px;box-shadow:0 0 0 3px #d8f79d,0 0 0 9999px #0b1a1999;pointer-events:none;transition:all .25s ease}
+.tour-pop{position:fixed;z-index:92;background:#fff;color:var(--ink,#192f30);border-radius:16px;padding:18px 18px 12px;box-shadow:0 18px 48px #0b1a1955;display:grid;gap:8px;max-height:calc(100vh - 24px);overflow:auto}
+.tour-count{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#51675e)}
+.tour-bar{height:4px;border-radius:99px;background:#e6ece6;overflow:hidden}.tour-bar i{display:block;height:100%;background:var(--brand,#1a413e);transition:width .25s}
+.tour-title{margin:4px 0 0;font-size:1.2rem;letter-spacing:-.02em}.tour-title:focus{outline:0}
+.tour-text{margin:0;line-height:1.55}
+.tour-nav{display:flex;justify-content:space-between;gap:8px;margin-top:4px}.tour-nav button,.tour-action{min-height:44px}.tour-next{margin-left:auto}
+.tour-action{width:100%;background:#eef0fb;border-color:#c9cdf0;color:#2f3470;font-weight:650}
+.tour-skip{justify-self:center;min-height:40px;font-size:.85rem}
+@media(prefers-reduced-motion:reduce){.tour-spot,.tour-bar i{transition:none}}

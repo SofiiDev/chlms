@@ -218,23 +218,22 @@ Los enlaces viejos de verificación de certificados (`/?cert=…`) y los enlaces
 
 Para probarlo localmente: `npm start` (construye y sirve `/`, `/campus/` y `/demo/` en http://localhost:4173).
 
-## Diseñador de cursos e importación
+## Guía para crear un curso y agenda en otros calendarios
 
-`tools/disenador-de-cursos.html` es una página independiente (sin servidor ni claves) para armar un curso completo:
+**Guía interactiva:** resalta partes reales de la pantalla y explica cada paso. No requiere migraciones.
 
-- **Qué se arma:** datos del curso, unidades, lecciones con bloques y preguntas de repaso, videos, tareas, autoevaluaciones y exámenes, con tiempo y recuperatorios.
-- **Armar desde un índice:** escribís una línea por unidad y `- Tipo: título` por actividad.
-- **Exportar al campus:** copia un JSON con formato `cheap-lms-course` versión 1.
+- En **Mis cursos**, el botón «Cómo se crea un curso» recorre la creación: nombre, portada y presentación, y guardar. Desde ahí se puede seguir dentro del aula.
+- En el aula docente, «Guía: cómo armar el curso» recorre unidades, actividades, el alumno de prueba, el calendario, las calificaciones, la inscripción y las reglas de avance.
+- Se abre sola la primera vez que un docente entra sin cursos propios.
+- Se maneja con las flechas del teclado y se cierra con Esc.
+- Los pasos están en `homeTour()` y `roomTour()` de `src/app.js`, y el motor en `src/tour.js`.
 
-En el campus, en **Mis cursos → «Importar un curso armado en el Diseñador»**, se pega o sube ese JSON. El campus muestra un resumen y crea el curso, las unidades y todas las actividades con las mismas funciones del editor. Las preguntas pasan por `publish_test`, así que las respuestas quedan protegidas.
+**Agenda → Google Calendar o iPhone:** en la pestaña Calendario, cada fecha (entregas, publicaciones, aperturas de unidad y eventos) tiene dos botones:
 
-El archivo se valida campo por campo (`src/importer.js` y `sanitizeBlocks` en `src/blocks.js`):
+- **Google** abre Google Calendar con el evento listo para guardar.
+- **iPhone / Outlook** descarga un `.ics`; en el iPhone se abre «Agregar al calendario».
 
-- Solo se aceptan tipos y campos conocidos, con límites de largo.
-- Los enlaces tienen que ser `https://` y los videos de YouTube o Drive.
-- Las imágenes y archivos no se importan: se suben después desde el aula.
-
-No requiere migraciones.
+«Descargar todas (.ics)» exporta las fechas próximas del curso. Las entregas llevan un aviso un día antes y el resto, una hora antes. Si las fechas cambian, se vuelve a descargar el archivo: cada evento tiene un identificador fijo, así que se actualiza en vez de duplicarse. Se genera en el navegador (`src/ics.js`), sin servidor.
 
 ## Sistema de diseño
 

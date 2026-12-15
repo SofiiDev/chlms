@@ -8,7 +8,7 @@ const PREFIX=[['👩‍🏫','teacher'],['🧪','flask'],['👁','eye'],['🔓',
  ['✕','x'],['✗','x'],['✓✗','truefalse'],['✓','check'],['✅','checkcircle'],['⏳','hourglass'],['⏰','clock'],['⚠','alert'],['📅','calendar'],['✎','pencil'],['☐','todo'],['🕒','clock'],
  ['⏱','timer'],['🎲','shuffle'],['🎓','grad'],['☰','list'],['💡','idea'],['❝','quote'],['🖼','image'],['🔗','link'],['✨','sparkles'],['🗑','trash'],['☆','star'],['★','star'],
  ['⛶','expand'],['⬇','download'],['📌','pin'],['📥','inbox'],['📝','exam'],['🔔','bell'],['✉','mail'],['🔊','volume'],['🔇','mute'],['❚❚','pause'],['▶','play'],['▷','video'],
- ['⚡','zap'],['⚑','flag'],['✦','spark'],['✺','sun'],['◧','split'],['▤','lesson'],['▧','doc'],['▦','exam'],['◉','radio'],['◇','diamond'],['◆','diamond'],['❏','cards'],['☑','checkbox'],['▭','section'],['▥','columns'],['▸','chevron'],['🏢','building'],['👥','users'],['🔍','search'],['➕','plus']];
+ ['⚡','zap'],['⚑','flag'],['✦','spark'],['✺','sun'],['◧','split'],['▤','lesson'],['▧','doc'],['▦','exam'],['◉','radio'],['◇','diamond'],['◆','diamond'],['❏','cards'],['☑','checkbox'],['▭','section'],['▥','columns'],['▸','chevron'],['🏢','building'],['👥','users'],['🔍','search'],['➕','plus'],['🧭','compass']];
 const EXACT={'H':'heading','¶':'para','—':'divider','▁':'blank'};
 function glyph(text){
  if(EXACT[text])return [EXACT[text],''];

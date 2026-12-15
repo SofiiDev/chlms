@@ -3,6 +3,7 @@
 import {el,box,card,fold,btn,field,form,read,localInput,toIso,dateTime,relative,message} from './ui.js';
 import {unitOrder} from './progress.js';
 import {labels} from './builders.js';
+import {googleLink,downloadIcs} from './ics.js';
 
 const kinds={due:'Entrega',publish:'Publicación',unit:'Apertura de unidad',course:'Evento del curso',personal:'Recordatorio personal'};
 const dayKey=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()};
@@ -30,6 +31,29 @@ function chip(ctx,e,long=false){
  return b;
 }
 
+// Botones para pasar un evento a Google Calendar o al calendario del iPhone/Outlook (.ics).
+function addTo(ctx,e){
+ const box=el('div',null,'cal-add');box.setAttribute('role','group');box.setAttribute('aria-label','Agregar «'+e.title+'» a tu calendario');
+ const g=el('a','📅 Google','cal-add-link');g.href=googleLink(e,ctx.course);g.target='_blank';g.rel='noopener';g.title='Abrir en Google Calendar';
+ const i=btn('⬇ iPhone / Outlook',()=>downloadIcs([e],ctx.course,e.title),'cal-add-link');i.title='Descargar el evento (.ics) para el calendario del iPhone, Mac u Outlook';
+ box.append(g,i);return box;
+}
+function exportCard(ctx,events){
+ const future=events.filter(e=>Date.parse(e.at)>=Date.now()-3600000);
+ const c=card(el('h3','📅 Llevá la agenda a tu calendario'));c.classList.add('cal-export');
+ c.append(el('p',future.length?future.length+(future.length===1?' fecha próxima':' fechas próximas')+' de este curso, con aviso un día antes de cada entrega.':'Todavía no hay fechas próximas para exportar.','muted'));
+ if(future.length){
+   const row=el('div',null,'cal-export-row');
+   row.append(btn('⬇ Descargar todas (.ics)',()=>downloadIcs(future,ctx.course),'primary'));
+   c.append(row);
+   const how=el('ul',null,'cal-how');
+   for(const t of ['iPhone o iPad: abrí el archivo descargado y tocá «Agregar todo».','Google Calendar: en la compu, Configuración → Importar y exportar → elegí el archivo. Para una sola fecha, usá «Google» junto a cada evento.','Outlook o Mac: abrí el archivo con doble clic.'])how.append(el('li',t));
+   c.append(fold('Cómo agregarlas',how));
+   c.append(el('small','Si después cambian las fechas, volvé a descargarlas: los eventos repetidos se actualizan en vez de duplicarse.','hint'));
+ }
+ return c;
+}
+
 export async function calendarView(ctx){
  const events=await gather(ctx);
  const wrap=box(),now=new Date();
@@ -42,7 +66,7 @@ export async function calendarView(ctx){
  if(!soon.length)upcoming.append(el('p','No hay nada agendado por ahora.','muted'));
  for(const e of soon.slice(0,8)){
    const row=el('div',null,'cal-up-row '+e.type);
-   row.append(el('strong',relative(e.at)),chip(ctx,e,true));upcoming.append(row);
+   row.append(el('strong',relative(e.at)),chip(ctx,e,true),addTo(ctx,e));upcoming.append(row);
  }
 
  const legend=el('div',null,'cal-legend');
@@ -75,7 +99,7 @@ export async function calendarView(ctx){
    dayPanel.replaceChildren(el('h4',date.toLocaleDateString('es-AR',{dateStyle:'full'})));
    if(!list.length)dayPanel.append(el('p','Sin eventos.','muted'));
    for(const e of list){
-     const row=el('div',null,'cal-day-row');row.append(chip(ctx,e,true));
+     const row=el('div',null,'cal-day-row');row.append(chip(ctx,e,true),addTo(ctx,e));
      if(e.id&&e.own)row.append(btn('Eliminar',async()=>{
        if(ctx.preview){ctx.preview.events=ctx.preview.events.filter(x=>x.id!==e.id)}
        else await read(ctx.db.from('calendar_events').delete().eq('id',e.id));
@@ -88,7 +112,8 @@ export async function calendarView(ctx){
  }
  selected=dayKey(now);paint();showDay(now,events.filter(e=>dayKey(e.at)===selected));
  const month=card(nav,legend,grid,dayPanel);month.classList.add('cal-month');
- const layout=el('div',null,'cal-layout');layout.append(month,upcoming);
+ const side=el('div',null,'cal-side');side.append(upcoming,exportCard(ctx,events));
+ const layout=el('div',null,'cal-layout');layout.append(month,side);
  wrap.append(layout);
  if(ctx.teacher)wrap.append(scheduler(ctx));
  return wrap;
