@@ -1,7 +1,31 @@
 // Utilidades de interfaz compartidas por todas las pantallas del campus.
 const status=document.querySelector('#status');
 
-export function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+import {icon} from './icons.js';
+
+// Símbolos que se dibujan como íconos SVG cuando un texto empieza con ellos (no se muestran emojis).
+const PREFIX=[['👩‍🏫','teacher'],['🧪','flask'],['👁','eye'],['🔓','unlock'],['🔒','lock'],['📎','clip'],['📄','doc'],['📕','doc'],['📘','doc'],['📗','doc'],['📙','doc'],['📊','slides'],
+ ['✕','x'],['✗','x'],['✓✗','truefalse'],['✓','check'],['✅','checkcircle'],['⏳','hourglass'],['⏰','clock'],['⚠','alert'],['📅','calendar'],['✎','pencil'],['☐','todo'],['🕒','clock'],
+ ['⏱','timer'],['🎲','shuffle'],['🎓','grad'],['☰','list'],['💡','idea'],['❝','quote'],['🖼','image'],['🔗','link'],['✨','sparkles'],['🗑','trash'],['☆','star'],['★','star'],
+ ['⛶','expand'],['⬇','download'],['📌','pin'],['📥','inbox'],['📝','exam'],['🔔','bell'],['✉','mail'],['🔊','volume'],['🔇','mute'],['❚❚','pause'],['▶','play'],['▷','video'],
+ ['⚡','zap'],['⚑','flag'],['✦','spark'],['✺','sun'],['◧','split'],['▤','lesson'],['▧','doc'],['▦','exam'],['◉','radio'],['◇','diamond'],['◆','diamond'],['❏','cards'],['☑','checkbox'],['▭','section'],['▥','columns'],['▸','chevron']];
+const EXACT={'H':'heading','¶':'para','—':'divider','▁':'blank'};
+function glyph(text){
+ if(EXACT[text])return [EXACT[text],''];
+ for(const [g,name] of PREFIX)if(text.startsWith(g)){const rest=text.slice(g.length).replace(/^️/,'');if(!rest||rest[0]===' ')return [name,rest.trim()]}
+ return null;
+}
+// Pone un texto en un nodo; si empieza con uno de los símbolos, lo reemplaza por su ícono.
+export function label(node,text){
+ const g=text==null?null:glyph(String(text));
+ if(!g){node.textContent=text??'';node.classList?.remove('ico-only');return node}
+ const i=icon(g[0],{size:'1.15em'});i.classList.add('ui-ico');node.replaceChildren(i);
+ if(g[1])node.append(' '+g[1]);node.classList.toggle('ico-only',!g[1]);
+ return node;
+}
+// Para textos que no admiten íconos (opciones de listas, títulos): se quita el símbolo.
+export const plain=text=>{const g=text==null?null:glyph(String(text));return g?g[1]:text};
+export function el(tag,text,cls){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null){if(tag==='option'||tag==='title')n.textContent=plain(text);else label(n,text)}return n}
 export function box(...nodes){const n=el('section');n.append(...nodes);return n}
 export function card(...nodes){const c=box(...nodes);c.className='card';return c}
 export function fold(label,child,open=false){const d=el('details');d.open=open;d.append(el('summary',label),child);return d}

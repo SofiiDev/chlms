@@ -1,7 +1,7 @@
 // Examen protegido: preguntas que llegan al comenzar, temporizador con hora del servidor,
 // orden aleatorio por estudiante, registro de salidas de pestaña y entrega automática.
 // ctx = {db, user, course, teacher, preview}
-import {el,box,card,read,dateTime,relative,message,signed} from './ui.js';
+import {el,box,card,read,dateTime,relative,message,signed,label as setLabel} from './ui.js';
 import {answerField,questionPaths,evaluate} from './questions.js';
 
 // Aleatorio con semilla: el mismo estudiante ve siempre el mismo orden (aunque recargue).
@@ -133,7 +133,7 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
        if(!area.isConnected){if(shown)return;setTimeout(tick,250);return}
        shown=true;
        const left=deadline-(Date.now()+offset);
-       timer.textContent='⏱ '+clock(left);
+       setLabel(timer,'⏱ '+clock(left));
        timer.classList.toggle('low',left<300000);timer.classList.toggle('critical',left<60000);
        if(left<=0){send('Se terminó el tiempo: tu examen se entregó automáticamente.');return}
        setTimeout(tick,250);
@@ -153,12 +153,12 @@ export function examRunner(ctx,a,{attempt,finish,attemptNo:wanted=1}){
      let limit=a.max_incidents;
      if(!local){try{const r=await read(db.rpc('log_exam_event',{aid:a.id,what:kind}));incidents=Math.max(r.incidents||0,incidents+1);limit=r.limit??limit}catch{incidents++}}
      else incidents++;
-     flags.textContent='⚠ '+incidents+(limit?' / '+limit:'');
+     setLabel(flags,'⚠ '+incidents+(limit?' / '+limit:''));
      warn.textContent=text+(limit?' Advertencia '+incidents+' de '+limit+'.':' Quedó registrado.');
      warn.classList.remove('show');void warn.offsetWidth;warn.classList.add('show');
      if(limit&&incidents>=limit)send('Se alcanzó el máximo de incidentes: el examen se entregó automáticamente.');
    }
-   if(incidents)flags.textContent='⚠ '+incidents+(a.max_incidents?' / '+a.max_incidents:'');
+   if(incidents)setLabel(flags,'⚠ '+incidents+(a.max_incidents?' / '+a.max_incidents:''));
    on(document,'visibilitychange',()=>{if(document.hidden)leave('pestaña','Saliste de la pestaña del examen.')});
    on(window,'blur',()=>leave('foco','Cambiaste a otra ventana o aplicación.'));
    on(document,'fullscreenchange',()=>{if(a.require_fullscreen&&!document.fullscreenElement&&!sent){incident('pantalla','Saliste de la pantalla completa.');lock('pantalla','Volvé a pantalla completa','Este examen se rinde en pantalla completa. Tocá «Volver al examen» para continuar.')}});

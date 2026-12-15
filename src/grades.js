@@ -26,7 +26,7 @@ export async function certificatesView(ctx){
  ]);
  const wrap=box();
  const head=card(el('span','🎓','cert-card-icon'),el('h3','Certificados del curso'),
-   el('p','Se emiten solos: cuando un estudiante aprueba todas las unidades (cada una con promedio de '+pass+' o más y nada pendiente de corrección), le aparece «🎓 Obtener certificado» arriba del aula. Escribe su nombre y descarga el certificado con un código que cualquiera puede verificar.','muted'));
+   el('p','Se emiten solos: cuando un estudiante aprueba todas las unidades (cada una con promedio de '+pass+' o más y nada pendiente de corrección), le aparece «Obtener certificado» arriba del aula. Escribe su nombre y descarga el certificado con un código que cualquiera puede verificar.','muted'));
  head.classList.add('certs-head');
  const sample={student_name:'Nombre y apellido del estudiante',course_title:course.title,grade:pass+25>100?100:pass+25,issued_at:new Date().toISOString(),code:'EJEMPLO000'};
  const tools=el('div',null,'certs-tools');
@@ -176,7 +176,7 @@ async function teacherBook(ctx){
  }
  drawTable();
  wrap.append(el('h2','Libreta de calificaciones'),tools,scroller,
-   el('p','Verde: aprobado (≥ '+pass+') · Rojo: por debajo del mínimo · ✎: entregado, falta corregir.','muted legend-note'));
+   el('p','Verde: aprobado (≥ '+pass+') · Rojo: por debajo del mínimo · Lápiz: entregado, falta corregir.','muted legend-note'));
 
  // Integridad de exámenes
  if(attempts.length)wrap.append(el('h2','Integridad de exámenes'),integrity(ctx,attempts,names));

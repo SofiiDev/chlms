@@ -1,7 +1,7 @@
 import {teacherUnits,unitEditor} from './units.js';
 import {studentPanel} from './student.js';
 import {createClient} from '@supabase/supabase-js';
-import {el,box,card,fold,message,read,action,btn,field,form,dateTime,relative,upload,signed,fileName} from './ui.js';
+import {el,box,card,fold,message,read,action,btn,field,form,dateTime,relative,upload,signed,fileName,label as setLabel} from './ui.js';
 import {resourceLinks,parseResource} from './resources.js';
 import {practiceBoard,guidedQuiz,cardDeck,reviewLink} from './drills.js';
 import {gradable,readable,standing,statusText,reviewFor} from './progress.js';
@@ -244,7 +244,7 @@ function viewSwitch(id,current){
 function setMode(mode){
  document.body.dataset.mode=mode||'';
  const pill=document.querySelector('#mode-pill');
- if(pill){pill.hidden=!mode||mode==='student';pill.textContent=mode==='teacher'?'👩‍🏫 Modo docente':mode==='test'?'🧪 Alumno de prueba':mode==='preview'?'👁 Vista rápida de alumno':'';pill.className='mode-pill '+(mode||'')}
+ if(pill){pill.hidden=!mode||mode==='student';setLabel(pill,mode==='teacher'?'👩‍🏫 Modo docente':mode==='test'?'🧪 Alumno de prueba':mode==='preview'?'👁 Vista rápida de alumno':'');pill.className='mode-pill '+(mode||'')}
 }
 
 async function catalog(){
@@ -323,7 +323,7 @@ function submission(ctx,a,existing,files){
    field('file','Archivo (PDF o Word · también Excel, PowerPoint, imagen o ZIP · hasta 20 MB)','file','',{accept:'.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.zip,.txt'}),
    field('answer','Comentario o respuesta (opcional si adjuntás un archivo)','textarea','',{maxLength:20000,required:false})];
  const picked=el('p',null,'file-picked');
- fields[1].querySelector('input').onchange=e=>{const file=e.target.files[0];picked.textContent=file?'📎 '+file.name+' · '+(file.size/1048576).toFixed(1)+' MB':''};
+ fields[1].querySelector('input').onchange=e=>{const file=e.target.files[0];setLabel(picked,file?'📎 '+file.name+' · '+(file.size/1048576).toFixed(1)+' MB':'')};
  fields[1].append(picked);
  const f=form('Entregar tarea',fields,'Enviar entrega',async v=>{
    localStorage.setItem('campus-name',v.student_name);
@@ -422,7 +422,7 @@ function countdown(due,label){
    const left=Date.parse(due)-Date.now();
    if(left<=0){chip.textContent=label+' cerrada · '+dateTime(due);chip.className='countdown closed';return}
    const d=Math.floor(left/86400000),h=Math.floor(left%86400000/3600000),m=Math.floor(left%3600000/60000),sec=Math.floor(left%60000/1000);
-   chip.textContent='⏳ '+label+' · '+dateTime(due)+' · quedan '+(d?d+' d '+h+' h':h?h+' h '+m+' min':m+' min '+sec+' s');
+   setLabel(chip,'⏳ '+label+' · '+dateTime(due)+' · quedan '+(d?d+' d '+h+' h':h?h+' h '+m+' min':m+' min '+sec+' s'));
    chip.className='countdown'+(left<86400000?' soon':'');
    if(chip.isConnected||!chip.dataset.started){chip.dataset.started='1';setTimeout(tick,left<3600000?1000:30000)}
  };
@@ -878,7 +878,7 @@ async function classroom(id){
    warn.append(btn('↻ Reintentar alumno de prueba',()=>startTestStudent({id}),'primary'),
      el('small','Alternativa: creá otra cuenta con otro correo en una ventana de incógnito, inscribila en el curso y rendí desde ahí.','muted'));
    warn.classList.add('test-unavailable');s.append(warn);
- }else if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «🧪 Alumno de prueba».','preview-note'));
+ }else if(preview)s.append(el('p','👁 Vista rápida: podés recorrer el curso como alumno, pero nada se guarda ni llega a tu panel. Para entregar de verdad, usá «Alumno de prueba».','preview-note'));
  const tabs=el('nav',null,'tabs');tabs.setAttribute('aria-label','Secciones del aula');
  for(const label of ['Contenido','Calendario','Calificaciones','Foro',...(teacher?['Certificados']:[])]){
    const b=btn(label,()=>{tab=label;return render()});b.setAttribute('aria-pressed',String(tab===label));

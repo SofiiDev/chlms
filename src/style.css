@@ -1109,3 +1109,8 @@ form,.card,details,.outline,.reader,.kpi,.grid .course-tile{border-color:var(--l
 .import-units{margin:0;padding-left:22px;color:var(--muted)}
 .import-error{margin:0;padding:10px 12px;border-radius:var(--r);background:var(--danger-soft);color:#7d2e12;font-weight:600}
 .import-result .primary{justify-self:start;min-height:44px}
+/* Íconos SVG de interfaz (reemplazan a los emojis) */
+.ui-ico{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;stroke-width:2}
+.ico-only .ui-ico{vertical-align:-.15em}
+.stars .ui-ico{width:1em;height:1em;stroke-width:1.5}.stars .on .ui-ico{fill:currentColor}
+.mark .ui-ico,.cert-ok .ui-ico,.cert-bad .ui-ico{stroke-width:2.6}

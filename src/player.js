@@ -1,6 +1,6 @@
 // Reproductores protegidos: no se puede adelantar, cambiar la velocidad ni descargar desde el campus.
 // Guardan hasta dónde se vio (por usuario y video) y avisan cuando el video se vio completo.
-import {el} from './ui.js';
+import {el,label as setLabel} from './ui.js';
 
 let apiReady=null;
 function youtubeApi(){
@@ -54,7 +54,7 @@ export function youtubePlayer(id,{key,title='Video',locked=true,onDone}={}){
      events:{
        onReady:()=>{ui.wrap.classList.remove('loading');duration=player.getDuration();paint(state.max)},
        onStateChange:e=>{
-         const playing=e.data===YT.PlayerState.PLAYING;ui.play.textContent=playing?'❚❚':'▶';ui.play.setAttribute('aria-label',playing?'Pausar':'Reproducir');
+         const playing=e.data===YT.PlayerState.PLAYING;setLabel(ui.play,playing?'❚❚':'▶');ui.play.setAttribute('aria-label',playing?'Pausar':'Reproducir');
          if(e.data===YT.PlayerState.ENDED)finish();
        },
        onPlaybackRateChange:()=>player.setPlaybackRate(1)
@@ -77,7 +77,7 @@ export function youtubePlayer(id,{key,title='Video',locked=true,onDone}={}){
  });
  const toggle=()=>{if(!player?.getPlayerState)return;player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
  ui.shield.onclick=toggle;ui.play.onclick=toggle;
- ui.mute.onclick=()=>{if(!player)return;if(player.isMuted()){player.unMute();ui.mute.textContent='🔊'}else{player.mute();ui.mute.textContent='🔇'}};
+ ui.mute.onclick=()=>{if(!player)return;if(player.isMuted()){player.unMute();setLabel(ui.mute,'🔊')}else{player.mute();setLabel(ui.mute,'🔇')}};
  ui.track.onclick=e=>{
    if(!player||!duration)return;
    const r=ui.track.getBoundingClientRect(),target=duration*(e.clientX-r.left)/r.width;
@@ -104,10 +104,10 @@ export function filePlayer(url,{key,title='Video',locked=true,onDone}={}){
  };
  video.onratechange=()=>{if(video.playbackRate!==1)video.playbackRate=1};
  video.onended=()=>{if(!state.done){state.done=true;mem.set(state);ui.wrap.classList.add('watched');onDone?.()}};
- video.onplay=()=>{ui.play.textContent='❚❚'};video.onpause=()=>{ui.play.textContent='▶'};
+ video.onplay=()=>{setLabel(ui.play,'❚❚')};video.onpause=()=>{setLabel(ui.play,'▶')};
  const toggle=()=>video.paused?video.play():video.pause();
  ui.shield.onclick=toggle;ui.play.onclick=toggle;
- ui.mute.onclick=()=>{video.muted=!video.muted;ui.mute.textContent=video.muted?'🔇':'🔊'};
+ ui.mute.onclick=()=>{video.muted=!video.muted;setLabel(ui.mute,video.muted?'🔇':'🔊')};
  ui.track.onclick=e=>{const r=ui.track.getBoundingClientRect(),t=(video.duration||0)*(e.clientX-r.left)/r.width;if(locked&&!state.done&&t>state.max){ui.note.textContent='Solo podés volver a partes que ya viste.';return}video.currentTime=t};
  if(state.done)ui.wrap.classList.add('watched');
  return ui.wrap;

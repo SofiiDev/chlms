@@ -11,7 +11,7 @@ export function certificateCard(ctx,st,suggestedName=''){
  const wrap=card(el('span','🎓','cert-card-icon'),el('h3','¡Aprobaste el curso!'),
    el('p','Completaste todas las unidades con un promedio de '+(st.overall??100)+'. Ya podés descargar tu certificado.'));
  wrap.classList.add('cert-card');
- if(preview){wrap.append(el('small','En la vista rápida no se emiten certificados. Probalo con «🧪 Alumno de prueba».','muted'));return wrap}
+ if(preview){wrap.append(el('small','En la vista rápida no se emiten certificados. Probalo con «Alumno de prueba».','muted'));return wrap}
  const ask=form('',[field('display_name','Nombre completo como aparecerá en el certificado','text',suggestedName,{maxLength:100})],'🎓 Obtener certificado',async v=>{
    const cert=await read(db.rpc('issue_certificate',{cid:course.id,display_name:v.display_name}));
    showCertificate(cert);

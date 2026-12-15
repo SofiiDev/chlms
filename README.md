@@ -197,6 +197,8 @@ No requiere migraciones.
 
 ## Sistema de diseño
 
+La interfaz no usa emojis: los íconos son SVG de línea definidos en `src/icons.js`. Los textos pueden empezar con un símbolo (por ejemplo `'✎ Editar'` o `'🔒 Siguiente'`) y `el()`/`label()` de `src/ui.js` lo dibujan como ícono (tabla `PREFIX`). En `<option>` y títulos el símbolo se quita.
+
 Al final de `src/style.css` hay variables únicas para color, bordes, radios y alturas (`--brand`, `--line`, `--r`, `--r-lg`…). Con ellas, botones, campos y tarjetas se ven igual en todas las pantallas:
 
 - **Botones:** principal en verde oscuro y secundario con borde. Sobre fondos oscuros, el principal es verde lima.

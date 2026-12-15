@@ -72,7 +72,7 @@ function draw(){
      }catch{box.checked=emailOn}
      box.disabled=false;
    };
-   label.append(box,document.createTextNode(' ✉ Recibir estos avisos también por email'));foot.append(label);
+   label.append(box,el('span','✉ Recibir estos avisos también por email'));foot.append(label);
  }
  panel.replaceChildren(head,items,foot);
 }

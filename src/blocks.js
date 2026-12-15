@@ -1,6 +1,6 @@
 // Lecciones armadas con bloques: editor del docente (arrastrar y soltar, con bloques dentro de
 // secciones, columnas y desplegables) y la vista del alumnado. Todo se dibuja sin innerHTML.
-import {el,upload,signed,message} from './ui.js';
+import {el,upload,signed,message,label as setLabel} from './ui.js';
 import {parseResource,resourceLinks} from './resources.js';
 import {ICONS,COLORS,icon,badge,colorOf} from './icons.js';
 import {askAI} from './ai.js';
@@ -269,7 +269,7 @@ export function blockEditor(ctx,initial,{only,kinds}={}){
  const refresh=()=>{if(!split)return;clearTimeout(liveTimer);liveTimer=setTimeout(async()=>{const top=liveBody.scrollTop;liveBody.replaceChildren(await previewNode());liveBody.scrollTop=top},250)};
  for(const ev of ['input','change','click'])canvas.addEventListener(ev,refresh);
  function setSplit(on,user){
-   split=on;root.classList.toggle('split',on);splitBtn.setAttribute('aria-pressed',on);splitBtn.textContent=on?'✕ Cerrar vista al costado':'◧ Vista previa al costado';
+   split=on;root.classList.toggle('split',on);splitBtn.setAttribute('aria-pressed',on);setLabel(splitBtn,on?'✕ Cerrar vista al costado':'◧ Vista previa al costado');
    if(user)localStorage.setItem('bx-split',on?'1':'');
    if(on){if(previewing)modeBtn.click();if(user)document.querySelector('.room:not(.collapsed) .outline-head .outline-toggle')?.click();refresh()}
  }
@@ -277,7 +277,7 @@ export function blockEditor(ctx,initial,{only,kinds}={}){
  let previewing=false;
  modeBtn.onclick=async()=>{
    if(split)setSplit(false,true);
-   previewing=!previewing;modeBtn.textContent=previewing?'✎ Seguir editando':'👁 Vista previa';modeBtn.setAttribute('aria-pressed',previewing);
+   previewing=!previewing;setLabel(modeBtn,previewing?'✎ Seguir editando':'👁 Vista previa');modeBtn.setAttribute('aria-pressed',previewing);
    palette.hidden=tip.hidden=previewing;
    if(!previewing)return paint();
    canvas.replaceChildren(await previewNode());
@@ -369,7 +369,7 @@ export function blockEditor(ctx,initial,{only,kinds}={}){
    toggle.append(el('span',closed?'▸':'▾','qx-caret'),title);
    const paintHead=()=>{
      title.textContent=(b.prompt||'').trim()||'Pregunta sin enunciado';title.classList.toggle('muted',!(b.prompt||'').trim());
-     const s=quizStatus(b);chip.textContent=s?'⚠ Incompleta':'✓ Lista';chip.title=s||'Lista para publicar';chip.className='qx-status '+(s?'warn':'ok');
+     const s=quizStatus(b);setLabel(chip,s?'⚠ Incompleta':'✓ Lista');chip.title=s||'Lista para publicar';chip.className='qx-status '+(s?'warn':'ok');
      sum.textContent=m.icon+' '+m.label+(closed?' · '+(s||quizSummary(b)):'');
    };
    toggle.onclick=()=>{closed?collapsed.delete(b.id):collapsed.add(b.id);paint();focusBlock(b)};
@@ -645,7 +645,7 @@ export function blockEditor(ctx,initial,{only,kinds}={}){
      draw();body.append(seg);
    }else if(b.t==='qfill'){
      const count=el('small',null,'bx-qcount');
-     const upd=()=>{const n=(b.text.match(/\[[^\]]*\]/g)||[]).length;count.textContent=n?'✓ '+n+(n===1?' hueco':' huecos')+' para completar':'Todavía no hay huecos: poné la respuesta entre corchetes.';count.classList.toggle('ok',n>0)};
+     const upd=()=>{const n=(b.text.match(/\[[^\]]*\]/g)||[]).length;setLabel(count,n?'✓ '+n+(n===1?' hueco':' huecos')+' para completar':'Todavía no hay huecos: poné la respuesta entre corchetes.');count.classList.toggle('ok',n>0)};
      body.append(el('small','Escribí la frase y poné cada respuesta entre corchetes. Si vale más de una forma, separalas con /. No importan mayúsculas ni tildes. Ej.: «El agua hierve a [100] grados» o «La capital de Francia es [París / Paris]».','bx-hint'),
        input('textarea',b.text,'Frase con huecos',v=>{b.text=v;upd()},{maxLength:2000}),count);upd();
    }else{
@@ -681,7 +681,7 @@ export function blockEditor(ctx,initial,{only,kinds}={}){
  function filePick(accept,label,work){
    const l=el('label',null,'bx-pick');const i=el('input');i.type='file';i.accept=accept;const s=el('span',label);l.append(i,s);
    i.onchange=async()=>{const f=i.files[0];if(!f)return;s.textContent='Subiendo '+f.name+'…';const job=work(f);pending.add(job);
-     try{await job;s.textContent='✓ '+f.name+' (tocá para cambiar)';refresh()}catch(e){s.textContent=label;message(e.message||'No se pudo subir el archivo.')}finally{pending.delete(job);i.value=''}};
+     try{await job;setLabel(s,'✓ '+f.name+' (tocá para cambiar)');refresh()}catch(e){s.textContent=label;message(e.message||'No se pudo subir el archivo.')}finally{pending.delete(job);i.value=''}};
    return l;
  }
 

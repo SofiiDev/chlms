@@ -1,4 +1,5 @@
 import {answerField} from './questions.js';
+import {label as setLabel} from './ui.js';
 // Tablero de ejercicios interactivos: pares, secuencias y frases.
 // No depende de Supabase: recibe `check` y `complete` desde la app, así se puede probar aislado (ver preview/).
 
@@ -17,7 +18,7 @@ const calm=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease='cubic-bezier(.2,.8,.2,1)';
 const wait=ms=>new Promise(r=>setTimeout(r,calm()?0:ms));
 
-function h(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function h(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)setLabel(n,text);return n}
 
 // Reproduce una animación CSS (shake, pop…) aunque ya se haya aplicado antes.
 function play(node,cls,ms=600){
@@ -99,7 +100,7 @@ export function practiceBoard(a,{check,complete,saved,onReset,review,images=new 
  }
  function hit(){
    streak++;
-   streakChip.textContent=streak>1?'⚡ Racha ×'+streak:'';streakChip.hidden=streak<2;
+   setLabel(streakChip,streak>1?'⚡ Racha ×'+streak:'');streakChip.hidden=streak<2;
    if(streak>1)play(streakChip,'pop',450);
  }
  function miss(){
