@@ -12,26 +12,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#18302c;--brand:#1a413e;--brand2:#22524e;--lime:#d8f79d;--lime-ink:#173f32;--bg:#f6f7f1;--soft:#eef4ef;--line:#d6e0d8;--muted:#4f655d;--indigo:#33267d;--r:14px}
+:root{--ink:#0f1222;--brand:#0f1222;--brand2:#272b45;--violet:#5b3df5;--violet2:#7a5cff;--vsoft:#efeaff;--lime:#d8f79d;--lime-ink:#173f32;--bg:#f5f6f8;--soft:#f2f3f7;--line:#e6e8ee;--muted:#5b6172;--indigo:#33267d;--r:16px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "DM Sans",system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
 h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.035em}
-h1{font:400 clamp(2.4rem,6vw,4.4rem)/1.04 Georgia,serif;letter-spacing:-.05em}
-h2{font:400 clamp(1.9rem,4vw,2.8rem)/1.1 Georgia,serif;letter-spacing:-.04em}
+h1{font-size:clamp(2.3rem,5.4vw,4rem);font-weight:700;line-height:1.04;letter-spacing:-.045em}
+h2{font-size:clamp(1.8rem,3.6vw,2.6rem);font-weight:700;line-height:1.1;letter-spacing:-.04em}
 h3{font-size:1.12rem}
 p{margin:0}
 .wrap{width:min(1160px,100% - 40px);margin-inline:auto}
 section{padding:clamp(56px,8vw,96px) 0;scroll-margin-top:66px}
-.eyebrow{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#3d6b4f;margin-bottom:14px}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--vsoft);font-size:.8rem;font-weight:700;color:var(--violet);margin-bottom:16px}
 .lead{font-size:1.15rem;color:var(--muted);max-width:640px;margin-top:16px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 20px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:700;text-decoration:none;cursor:pointer;font:inherit;font-weight:700}
 .btn:hover{background:var(--soft)}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.primary:hover{background:var(--brand2)}
-.btn.lime{background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}.btn.lime:hover{background:#c8ef82}
-a:focus-visible,button:focus-visible{outline:3px solid #537a41;outline-offset:3px}
+.btn.lime{background:linear-gradient(135deg,var(--violet),var(--violet2));border-color:var(--violet);color:#fff}.btn.lime:hover{filter:brightness(1.08)}
+.ico{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+a:focus-visible,button:focus-visible{outline:3px solid #7a5cff;outline-offset:3px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 
 /* Encabezado */
@@ -47,65 +48,74 @@ a:focus-visible,button:focus-visible{outline:3px solid #537a41;outline-offset:3p
 
 /* Hero */
 .hero{padding-top:clamp(40px,7vw,88px)}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,64px);align-items:center}
 @media(max-width:900px){.hero .wrap{grid-template-columns:1fr}}
 .hero .row{margin-top:28px}
 .trust{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:26px;color:var(--muted);font-size:.92rem}
-.trust span::before{content:"✓ ";color:#2c7a55;font-weight:700}
+.trust span{display:inline-flex;align-items:center;gap:6px}.trust span::before{content:"";width:16px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b3df5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/16px no-repeat}
 
-/* Maquetas de pantalla (CSS, sin imágenes) */
-.stage{position:relative;min-height:440px}
-.screen{position:absolute;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px #1a413e26;overflow:hidden;font-size:13px;line-height:1.4}
-.screen .bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:700}
-.screen .bar i{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#193c39;color:#d5f795;font:italic 700 14px Georgia}
-.screen .bar small{margin-left:auto;font-weight:500;color:var(--muted)}
-.s-teacher{inset:0 18% 18% 0}
-.s-student{right:0;bottom:0;width:58%;background:#fff}
-.t-body{display:grid;grid-template-columns:38% 1fr;min-height:330px}
-.t-side{border-right:1px solid var(--line);padding:10px;display:grid;gap:6px;align-content:start;background:#fbfcf9}
-.t-unit{font-weight:700;margin-top:4px}
-.t-step{display:flex;gap:6px;align-items:center;padding:5px 6px;border-radius:6px;color:var(--muted)}
-.t-step.on{background:#e3f1ea;color:var(--ink);font-weight:700}
-.t-main{padding:14px;display:grid;gap:10px;align-content:start}
-.t-main b{font-size:16px;letter-spacing:-.02em}
-.ln{height:8px;border-radius:4px;background:#e4ebe5}.ln.w60{width:60%}.ln.w80{width:80%}
-.q{border:1px solid var(--line);border-left:4px solid #2c7a55;border-radius:8px;padding:8px;display:grid;gap:5px}
-.opt{display:flex;gap:6px;align-items:center}.opt::before{content:"";width:11px;height:11px;border-radius:50%;border:2px solid #9db3a5}.opt.ok::before{background:#2c7a55;border-color:#2c7a55}
-.s-hero{background:var(--indigo);color:#fff;padding:14px}
-.s-hero b{font-size:16px}
-.xp{margin-top:10px;background:#ffffff1f;border-radius:10px;padding:8px}
-.xp .track{height:7px;border-radius:4px;background:#ffffff33;margin-top:6px}.xp .track span{display:block;width:62%;height:100%;border-radius:4px;background:var(--lime)}
-.s-cards{padding:10px;display:grid;gap:8px}
-.s-card{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:4px}
-.s-card .track{height:6px;border-radius:3px;background:#e4ebe5}.s-card .track span{display:block;height:100%;border-radius:3px;background:#2c7a55}
-@media(max-width:560px){.stage{min-height:380px}.s-teacher{inset:0 0 22% 0}.s-student{width:72%}}
+/* Reproductor de curso (maqueta en CSS) */
+.player{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 70px #10182824;overflow:hidden;font-size:12.5px;line-height:1.35}
+.pl-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:500}
+.pl-top b{color:var(--ink);margin-left:6px}.pl-top .ico:last-child{margin-left:auto}
+.pl-body{display:grid;grid-template-columns:42% 1fr;gap:12px;padding:12px;background:#fafbfc}
+.pl-side{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:8px;align-content:start}
+.pl-side>b{font-size:13.5px}
+.pl-prog{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:5px}
+.pl-prog .r{display:flex;justify-content:space-between;gap:6px}.pl-prog .r span:last-child{color:var(--muted)}
+.track{height:6px;border-radius:3px;background:#eceef3}.track span{display:block;height:100%;border-radius:3px;background:var(--violet)}
+.pl-prog small{color:var(--muted)}.pl-prog .go{color:var(--violet);font-weight:700}
+.pl-tabs{display:flex;gap:12px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:500}
+.pl-tabs span{padding:2px 0 6px}.pl-tabs .on{color:var(--violet);font-weight:700;box-shadow:inset 0 -2px var(--violet)}
+.pl-unit{font-weight:700;display:flex;align-items:center;gap:6px}.pl-unit.off{color:var(--muted);font-weight:500}
+.pl-item{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;border-left:2px solid transparent}
+.pl-item i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--muted)}
+.pl-item i .ico{width:14px;height:14px}
+.pl-item small{display:block;color:var(--muted);font-size:11px}
+.pl-item.done i{background:var(--vsoft);color:var(--violet)}
+.pl-item.on{background:var(--vsoft);border-left-color:var(--violet)}.pl-item.on i{background:var(--violet);color:#fff}
+.pl-main{display:grid;gap:10px;align-content:start}
+.pl-video{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 82% 22%,#ffd58a 0 7%,transparent 7.5%),linear-gradient(180deg,#7fb7c9 0 55%,#e9b07a 55% 62%,#3d6d5c 62%)}
+.pl-video::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,#0009)}
+.pl-play{position:absolute;inset:0;display:grid;place-items:center;z-index:1}
+.pl-play span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#ffffffe6;color:var(--violet)}
+.pl-ctl{position:absolute;left:10px;right:10px;bottom:8px;z-index:1;display:grid;gap:6px;color:#fff}
+.pl-ctl .track{background:#ffffff4d;height:4px}.pl-ctl .track span{background:#fff}
+.pl-ctl .r{display:flex;align-items:center;gap:10px}.pl-ctl .r small{opacity:.9}.pl-ctl .r .ico:last-child{margin-left:auto}
+.pl-tabs2{display:flex;gap:6px}
+.pl-tabs2 span{padding:5px 10px;border-radius:8px;color:var(--muted);font-weight:500}
+.pl-tabs2 .on{background:linear-gradient(135deg,var(--violet),var(--violet2));color:#fff;font-weight:700}
+.pl-note{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:center;padding:9px;border-radius:10px;background:var(--vsoft);border:1px solid #ddd3ff}
+.pl-note .ico{color:var(--violet);width:18px;height:18px}.pl-note small{display:block;color:var(--muted)}
+.pl-lines{display:grid;gap:6px;padding:2px}.pl-lines i{display:block;height:7px;border-radius:4px;background:#eceef3}
+@media(max-width:560px){.pl-body{grid-template-columns:1fr}.pl-side{order:2}.pl-item.more{display:none}}
 
 /* Bloques comunes */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;margin-top:36px}
-.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;display:grid;gap:10px;align-content:start}
-.card .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--soft);font-size:1.3rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px #1018280a;padding:24px;display:grid;gap:10px;align-content:start}
+.card .ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:var(--vsoft);color:var(--violet)}.card .ic .ico{width:24px;height:24px}
 .card p{color:var(--muted)}
 .steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:36px}
 .step{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px;display:grid;gap:8px}
-.step::before{content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700}
+.step::before{content:counter(s,decimal-leading-zero);display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--vsoft);color:var(--violet);font-weight:700}
 .step p{color:var(--muted)}
 .dark{background:var(--brand);color:#fff}
-.dark .eyebrow{color:var(--lime)}.dark .lead{color:#cfe0d6}
+.dark .eyebrow{background:#ffffff14;color:#c9bfff}.dark .lead{color:#b9bdd0}
 
 /* Recorrido por funciones */
 .tour{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:36px}
 @media(max-width:820px){.tour{grid-template-columns:1fr}}
 .tabs{display:grid;gap:6px;align-content:start}
 @media(max-width:820px){.tabs{grid-template-columns:repeat(2,1fr)}}
-.tab{min-height:52px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid #ffffff2e;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.tab{display:flex;align-items:center;gap:10px;min-height:52px;text-align:left;padding:10px 14px;border-radius:12px;border:1px solid #ffffff2e;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .tab:hover{background:#ffffff14}
-.tab[aria-selected=true]{background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
+.tab[aria-selected=true]{background:#fff;border-color:#fff;color:var(--ink)}
 .panel{background:#fff;color:var(--ink);border-radius:18px;padding:clamp(20px,3vw,32px);display:grid;gap:18px}
 .panel[hidden]{display:none}
 .panel h3{font-size:1.5rem}
 .feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:14px 22px;margin:0;padding:0;list-style:none}
 .feats li{display:grid;grid-template-columns:28px 1fr;gap:4px 8px}
-.feats li span{grid-row:span 2;font-size:1.15rem}
+.feats li span{grid-row:span 2;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--vsoft);color:var(--violet)}.feats li span .ico{width:16px;height:16px}
 .feats li b{font-size:.98rem}
 .feats li small{color:var(--muted);font-size:.9rem;line-height:1.45}
 
@@ -120,17 +130,17 @@ a:focus-visible,button:focus-visible{outline:3px solid #537a41;outline-offset:3p
 .mini .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#fff;font-weight:700;background:var(--c,#1a413e);transition:background .25s}
 .mini .hd i{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--a,#d8f79d);color:var(--c,#1a413e);font:italic 700 16px Georgia}
 .mini .bd{padding:14px;display:grid;gap:10px}
-.mini .pb{height:8px;border-radius:4px;background:#e4ebe5}.mini .pb span{display:block;width:70%;height:100%;border-radius:4px;background:var(--c,#1a413e);transition:background .25s}
+.mini .pb{height:8px;border-radius:4px;background:#eceef3}.mini .pb span{display:block;width:70%;height:100%;border-radius:4px;background:var(--c,#1a413e);transition:background .25s}
 .mini .cta{justify-self:start;padding:8px 14px;border-radius:10px;background:var(--c,#1a413e);color:#fff;font-weight:700;font-size:.9rem;transition:background .25s}
 .check{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:12px}
 .check li{display:grid;grid-template-columns:26px 1fr;gap:8px}
-.check li::before{content:"✓";display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e3f1ea;color:#1f6f5c;font-weight:700;font-size:.85rem}
+.check li::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--vsoft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b3df5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/14px no-repeat}
 .check small{display:block;color:var(--muted);font-size:.92rem}
 
 /* Capacidad */
 .cap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;margin-top:36px}
 .stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px;display:grid;gap:4px}
-.stat b{font:400 2.4rem/1 Georgia,serif;letter-spacing:-.04em;color:var(--brand)}
+.stat b{font-size:2.3rem;line-height:1;font-weight:700;letter-spacing:-.04em;color:var(--violet)}
 .stat span{font-weight:700}
 .stat small{color:var(--muted);font-size:.9rem}
 .table-wrap{overflow-x:auto;margin-top:24px;border:1px solid var(--line);border-radius:var(--r);background:#fff}
@@ -143,11 +153,11 @@ tr:last-child td{border-bottom:0}
 /* Productos */
 .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin-top:36px}
 .prod{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;display:grid;gap:12px;align-content:start;position:relative}
-.prod .tag{justify-self:start;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:#e3f1ea;color:#1f6f5c}
+.prod .tag{justify-self:start;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--vsoft);color:var(--violet)}
 .prod .tag.soon{background:#fff3d6;color:#7a5a10}
-.prod p{color:var(--muted)}
+.prod p{color:var(--muted)}.prod h3{display:flex;align-items:center;gap:10px}.prod h3 .ico{width:28px;height:28px;padding:5px;border-radius:8px;background:var(--vsoft);color:var(--violet);box-sizing:content-box}
 .prod .btn{justify-self:start;margin-top:6px}
-.prod.feature{border:2px solid var(--brand)}
+.prod.feature{border:2px solid var(--violet);box-shadow:0 12px 32px #5b3df51f}
 
 /* Empresas */
 .biz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,56px);align-items:center}
@@ -157,7 +167,7 @@ tr:last-child td{border-bottom:0}
 .dash .k div{background:var(--soft);border-radius:10px;padding:10px}
 .dash .k b{display:block;font-size:1.4rem;letter-spacing:-.03em}
 .dash .area{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center}
-.dash .area .track{height:10px;border-radius:5px;background:#e4ebe5}.dash .area .track span{display:block;height:100%;border-radius:5px;background:#2c7a55}
+.dash .area .track{height:10px;border-radius:5px;background:#eceef3}.dash .area .track span{display:block;height:100%;border-radius:5px;background:var(--violet)}
 .dash .area.low .track span{background:#b7791f}
 
 /* Preguntas frecuentes */
@@ -174,6 +184,7 @@ footer a{font-weight:600}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-teacher" viewBox="0 0 24 24"><path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5"/></symbol><symbol id="i-student" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></symbol><symbol id="i-school" viewBox="0 0 24 24"><path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4z"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol><symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></symbol><symbol id="i-exam" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16v-4M12 16V8M17 16v-7"/></symbol><symbol id="i-lesson" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="m3 6 1.5 1.5L7 5M3 13l1.5 1.5L7 12M11 6h10M11 13h10M11 20h10"/></symbol><symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol><symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57a4 4 0 1 1 5.66 5.66l-8.58 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol><symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol><symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></symbol><symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 19l-7-7 7-7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol><symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol></svg>
 <header class="top"><div class="wrap">
  <a class="brand" href="#" aria-label="Cheap LMS, inicio"><i aria-hidden="true">c.</i> Cheap LMS</a>
  <nav aria-label="Secciones">
@@ -189,35 +200,31 @@ footer a{font-weight:600}
   <h1>Enseñá online con tu marca, sin pagar por alumno.</h1>
   <p class="lead">Cheap LMS es un campus virtual liviano para academias, docentes y empresas. Armás cursos por unidades, con videos, ejercicios y exámenes, seguís el avance de cada estudiante y entregás certificados verificables.</p>
   <div class="row">
-   <a class="btn primary" href="/demo/?as=docente">👩‍🏫 Probar como docente</a>
-   <a class="btn" href="/demo/?as=alumno">🎓 Probar como alumno</a>
+   <a class="btn primary" href="/demo/?as=docente"><svg class="ico" aria-hidden="true"><use href="#i-teacher"/></svg> Probar como docente</a>
+   <a class="btn" href="/demo/?as=alumno"><svg class="ico" aria-hidden="true"><use href="#i-student"/></svg> Probar como alumno</a>
   </div>
   <div class="trust"><span>Sin registrarte</span><span>Datos de ejemplo</span><span>Funciona en el celular</span></div>
  </div>
- <div class="stage" aria-hidden="true">
-  <div class="screen s-teacher">
-   <div class="bar"><i>c.</i> Aula docente <small>Editando</small></div>
-   <div class="t-body">
-    <div class="t-side">
-     <div class="t-unit">Unidad 1 · La luz</div>
-     <div class="t-step on">▤ Luz natural</div><div class="t-step">▶ Medir la luz</div><div class="t-step">◉ Repaso</div>
-     <div class="t-unit">Unidad 2 · Composición</div>
-     <div class="t-step">▤ Tercios</div><div class="t-step">✎ Entrega</div>
-     <div class="t-unit">Unidad 3 · Cierre</div><div class="t-step">▦ Examen final</div>
-    </div>
-    <div class="t-main">
-     <b>Luz natural y hora dorada</b>
-     <div class="ln"></div><div class="ln w80"></div><div class="ln w60"></div>
-     <div class="q"><strong>1 · ¿Mejor luz para un retrato?</strong><span class="opt">Sol del mediodía</span><span class="opt ok">Hora dorada</span><span class="opt">Flash directo</span></div>
-    </div>
+ <div class="player" aria-hidden="true">
+  <div class="pl-top"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg> Volver <b>Fotografía con el celular</b><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></div>
+  <div class="pl-body">
+   <div class="pl-side">
+    <b>Contenido del curso</b>
+    <div class="pl-prog"><div class="r"><span>Tu avance</span><span>5 de 12 lecciones</span></div><div class="track"><span style="width:42%"></span></div><div class="r"><small>42 % completado</small><small class="go">¡Seguí así!</small></div></div>
+    <div class="pl-tabs"><span class="on">Recorrido</span><span>Calificaciones</span><span>Foro</span></div>
+    <div class="pl-unit"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg> 01 · La luz</div>
+    <div class="pl-item done"><i><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></i><div>Luz natural y hora dorada<small>Lección · 8 min</small></div></div>
+    <div class="pl-item on"><i><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></i><div><b>Cómo medir la luz</b><small>Video · 06:20</small></div></div>
+    <div class="pl-item"><i><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg></i><div>Repaso de la unidad<small>Autoevaluación · 5 preguntas</small></div></div>
+    <div class="pl-item more"><i><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg></i><div>Tres fotos con tercios<small>Tarea · entrega con archivo</small></div></div>
+    <div class="pl-unit off"><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg> 02 · Composición</div>
    </div>
-  </div>
-  <div class="screen s-student">
-   <div class="s-hero"><small style="opacity:.8">MI CAMPUS</small><br><b>Mi aprendizaje</b>
-    <div class="xp">Explorador · 140 XP<div class="track"><span></span></div></div></div>
-   <div class="s-cards">
-    <div class="s-card"><strong>Fotografía con el celular</strong><div class="track"><span style="width:68%"></span></div><small>68 % · Unidad 2</small></div>
-    <div class="s-card"><strong>Excel para el trabajo</strong><div class="track"><span style="width:25%"></span></div><small>25 % · Unidad 1</small></div>
+   <div class="pl-main">
+    <div class="pl-video"><div class="pl-play"><span><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg></span></div>
+     <div class="pl-ctl"><div class="track"><span style="width:22%"></span></div><div class="r"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg><small>1:20 / 6:20</small><svg class="ico" aria-hidden="true"><use href="#i-volume"/></svg><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg></div></div></div>
+    <div class="pl-tabs2"><span class="on">Descripción</span><span>Recursos</span><span>Foro</span></div>
+    <div class="pl-note"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg><div><b>Mirá el video completo</b><small>Así se desbloquea el repaso de la unidad.</small></div></div>
+    <div class="pl-lines"><i></i><i style="width:85%"></i><i style="width:60%"></i></div>
    </div>
   </div>
  </div>
@@ -228,9 +235,9 @@ footer a{font-weight:600}
  <h2>Un campus completo, sin la complejidad de los grandes LMS.</h2>
  <p class="lead">Todo lo que necesitás para dictar, evaluar y certificar, en una plataforma rápida que podés poner a tu nombre.</p>
  <div class="cards">
-  <article class="card"><div class="ic">🏫</div><h3>Academias e institutos</h3><p>Ofrecé tus cursos con tu marca, inscribí alumnos, tomá exámenes con tiempo y entregá certificados con código de verificación.</p></article>
-  <article class="card"><div class="ic">🧑‍🏫</div><h3>Docentes independientes</h3><p>Pasá tu curso de PDF y videos sueltos a un aula ordenada por unidades, con seguimiento de quién avanzó y quién se quedó.</p></article>
-  <article class="card"><div class="ic">🏢</div><h3>Empresas</h3><p>Capacitá a tu equipo: inducciones, normas y procedimientos, con evaluación y constancia de que cada persona completó la formación.</p></article>
+  <article class="card"><div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-school"/></svg></div><h3>Academias e institutos</h3><p>Ofrecé tus cursos con tu marca, inscribí alumnos, tomá exámenes con tiempo y entregá certificados con código de verificación.</p></article>
+  <article class="card"><div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></div><h3>Docentes independientes</h3><p>Pasá tu curso de PDF y videos sueltos a un aula ordenada por unidades, con seguimiento de quién avanzó y quién se quedó.</p></article>
+  <article class="card"><div class="ic"><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg></div><h3>Empresas</h3><p>Capacitá a tu equipo: inducciones, normas y procedimientos, con evaluación y constancia de que cada persona completó la formación.</p></article>
  </div>
 </div></section>
 
@@ -251,58 +258,58 @@ footer a{font-weight:600}
  <p class="lead">Elegí una parte para ver qué incluye. Cada una se puede probar en la demo.</p>
  <div class="tour">
   <div class="tabs" role="tablist" aria-label="Partes de la plataforma">
-   <button class="tab" role="tab" id="t-doc" aria-controls="p-doc" aria-selected="true">👩‍🏫 Docente</button>
-   <button class="tab" role="tab" id="t-alu" aria-controls="p-alu" aria-selected="false" tabindex="-1">🎓 Alumno</button>
-   <button class="tab" role="tab" id="t-eva" aria-controls="p-eva" aria-selected="false" tabindex="-1">📝 Evaluaciones</button>
-   <button class="tab" role="tab" id="t-seg" aria-controls="p-seg" aria-selected="false" tabindex="-1">📊 Seguimiento</button>
+   <button class="tab" role="tab" id="t-doc" aria-controls="p-doc" aria-selected="true"><svg class="ico" aria-hidden="true"><use href="#i-teacher"/></svg> Docente</button>
+   <button class="tab" role="tab" id="t-alu" aria-controls="p-alu" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-student"/></svg> Alumno</button>
+   <button class="tab" role="tab" id="t-eva" aria-controls="p-eva" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-exam"/></svg> Evaluaciones</button>
+   <button class="tab" role="tab" id="t-seg" aria-controls="p-seg" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> Seguimiento</button>
   </div>
   <div class="panel" role="tabpanel" id="p-doc" aria-labelledby="t-doc">
    <h3>Aula docente</h3>
    <ul class="feats">
-    <li><span>▤</span><b>Lecciones por bloques</b><small>Títulos, texto, listas, destacados, videos, documentos de Drive, imágenes y preguntas de repaso.</small></li>
-    <li><span>✨</span><b>Asistente de escritura con IA</b><small>Propone el contenido de una lección a partir de un tema, para revisar y editar.</small></li>
-    <li><span>🗂</span><b>Unidades ordenables</b><small>Reordenás, renombrás y publicás o despublicás unidades desde el recorrido del curso.</small></li>
-    <li><span>🧪</span><b>Probar como alumno</b><small>Recorrés tu curso con una cuenta de prueba, sin afectar las notas reales.</small></li>
-    <li><span>📥</span><b>Diseñador e importación</b><small>Armás el curso completo fuera del campus y lo creás de una vez.</small></li>
-    <li><span>🔔</span><b>Avisos al instante</b><small>Cada entrega o examen rendido te llega como notificación.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-lesson"/></svg></span><b>Lecciones por bloques</b><small>Títulos, texto, listas, destacados, videos, documentos de Drive, imágenes y preguntas de repaso.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg></span><b>Asistente de escritura con IA</b><small>Propone el contenido de una lección a partir de un tema, para revisar y editar.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg></span><b>Unidades ordenables</b><small>Reordenás, renombrás y publicás o despublicás unidades desde el recorrido del curso.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></span><b>Probar como alumno</b><small>Recorrés tu curso con una cuenta de prueba, sin afectar las notas reales.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg></span><b>Diseñador e importación</b><small>Armás el curso completo fuera del campus y lo creás de una vez.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg></span><b>Avisos al instante</b><small>Cada entrega o examen rendido te llega como notificación.</small></li>
    </ul>
-   <a class="btn primary" href="/demo/?as=docente" style="justify-self:start">Abrir la demo docente →</a>
+   <a class="btn primary" href="/demo/?as=docente" style="justify-self:start">Abrir la demo docente <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="panel" role="tabpanel" id="p-alu" aria-labelledby="t-alu" hidden>
    <h3>Experiencia del alumno</h3>
    <ul class="feats">
-    <li><span>🏠</span><b>Panel «Mi aprendizaje»</b><small>Sus cursos, calificaciones, certificados y logros en un solo lugar.</small></li>
-    <li><span>⭐</span><b>Niveles y experiencia</b><small>Suma puntos por unidad completada y sube de nivel: motiva a terminar.</small></li>
-    <li><span>▶</span><b>Videos protegidos</b><small>No se pueden adelantar ni descargar. Podés exigir verlos completos para avanzar.</small></li>
-    <li><span>🎯</span><b>Ejercicios interactivos</b><small>Dinámicas para practicar con corrección inmediata.</small></li>
-    <li><span>📅</span><b>Calendario y foro</b><small>Fechas de entrega a la vista y un espacio para consultas del curso.</small></li>
-    <li><span>📱</span><b>Hecho para el celular</b><small>Se usa cómodo desde el teléfono, sin instalar nada.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></span><b>Panel «Mi aprendizaje»</b><small>Sus cursos, calificaciones, certificados y logros en un solo lugar.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg></span><b>Niveles y experiencia</b><small>Suma puntos por unidad completada y sube de nivel: motiva a terminar.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></span><b>Videos protegidos</b><small>No se pueden adelantar ni descargar. Podés exigir verlos completos para avanzar.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg></span><b>Ejercicios interactivos</b><small>Dinámicas para practicar con corrección inmediata.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg></span><b>Calendario y foro</b><small>Fechas de entrega a la vista y un espacio para consultas del curso.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg></span><b>Hecho para el celular</b><small>Se usa cómodo desde el teléfono, sin instalar nada.</small></li>
    </ul>
-   <a class="btn primary" href="/demo/?as=alumno" style="justify-self:start">Abrir la demo alumno →</a>
+   <a class="btn primary" href="/demo/?as=alumno" style="justify-self:start">Abrir la demo alumno <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="panel" role="tabpanel" id="p-eva" aria-labelledby="t-eva" hidden>
    <h3>Evaluaciones</h3>
    <ul class="feats">
-    <li><span>◉</span><b>Cuatro tipos de pregunta</b><small>Opción única, opción múltiple, verdadero o falso y completar la frase.</small></li>
-    <li><span>⏱</span><b>Exámenes con tiempo</b><small>Límite de minutos, recuperatorios y preguntas mezcladas para cada alumno.</small></li>
-    <li><span>🛡</span><b>Examen blindado</b><small>Las respuestas correctas nunca llegan al navegador y se registran salidas de la pestaña.</small></li>
-    <li><span>🔁</span><b>Autoevaluaciones</b><small>Prácticas con nota que se pueden repetir, con explicación de cada respuesta.</small></li>
-    <li><span>📎</span><b>Tareas con archivo</b><small>Entregas de hasta 20 MB que corregís con nota y comentario.</small></li>
-    <li><span>🏦</span><b>Banco de preguntas</b><small>Reutilizás preguntas entre exámenes del mismo curso.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg></span><b>Cuatro tipos de pregunta</b><small>Opción única, opción múltiple, verdadero o falso y completar la frase.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-timer"/></svg></span><b>Exámenes con tiempo</b><small>Límite de minutos, recuperatorios y preguntas mezcladas para cada alumno.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span><b>Examen blindado</b><small>Las respuestas correctas nunca llegan al navegador y se registran salidas de la pestaña.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></span><b>Autoevaluaciones</b><small>Prácticas con nota que se pueden repetir, con explicación de cada respuesta.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-clip"/></svg></span><b>Tareas con archivo</b><small>Entregas de hasta 20 MB que corregís con nota y comentario.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-db"/></svg></span><b>Banco de preguntas</b><small>Reutilizás preguntas entre exámenes del mismo curso.</small></li>
    </ul>
-   <a class="btn primary" href="/demo/?as=docente" style="justify-self:start">Ver los exámenes en la demo →</a>
+   <a class="btn primary" href="/demo/?as=docente" style="justify-self:start">Ver los exámenes en la demo <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="panel" role="tabpanel" id="p-seg" aria-labelledby="t-seg" hidden>
    <h3>Seguimiento y certificados</h3>
    <ul class="feats">
-    <li><span>📊</span><b>Libro de calificaciones</b><small>Notas por actividad y por unidad, con promedio y estado de cada alumno.</small></li>
-    <li><span>👀</span><b>Avance paso a paso</b><small>Qué vio, qué entregó y en qué actividad está cada estudiante.</small></li>
-    <li><span>🎓</span><b>Certificados verificables</b><small>PDF con promedio, fecha y un código que se verifica en línea.</small></li>
-    <li><span>📋</span><b>Pestaña Certificados</b><small>Quién lo obtuvo y quién aprobó pero todavía no lo pidió.</small></li>
-    <li><span>✉️</span><b>Recordatorios por correo</b><small>Avisos de entregas y correcciones a cada alumno.</small></li>
-    <li><span>🔒</span><b>Datos protegidos</b><small>Cada persona ve solo lo que le corresponde, con reglas en la base de datos.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg></span><b>Libro de calificaciones</b><small>Notas por actividad y por unidad, con promedio y estado de cada alumno.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg></span><b>Avance paso a paso</b><small>Qué vio, qué entregó y en qué actividad está cada estudiante.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-award"/></svg></span><b>Certificados verificables</b><small>PDF con promedio, fecha y un código que se verifica en línea.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg></span><b>Pestaña Certificados</b><small>Quién lo obtuvo y quién aprobó pero todavía no lo pidió.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg></span><b>Recordatorios por correo</b><small>Avisos de entregas y correcciones a cada alumno.</small></li>
+    <li><span><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg></span><b>Datos protegidos</b><small>Cada persona ve solo lo que le corresponde, con reglas en la base de datos.</small></li>
    </ul>
-   <a class="btn primary" href="/demo/?as=docente" style="justify-self:start">Ver las calificaciones en la demo →</a>
+   <a class="btn primary" href="/demo/?as=docente" style="justify-self:start">Ver las calificaciones en la demo <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
   </div>
  </div>
 </div></section>
@@ -356,9 +363,9 @@ footer a{font-weight:600}
  <span class="eyebrow">La solución</span>
  <h2>Una plataforma, tres espacios.</h2>
  <div class="products">
-  <article class="prod"><span class="tag">Disponible</span><h3>🎓 Plataforma alumno</h3><p>Panel personal con cursos, avance, calificaciones, certificados y logros. Aprende desde el celular o la computadora.</p><a class="btn" href="/demo/?as=alumno">Probar demo</a></article>
-  <article class="prod feature"><span class="tag">Disponible</span><h3>👩‍🏫 Plataforma docente</h3><p>Crea y edita cursos, evalúa, corrige y sigue a cada alumno. Incluye el Diseñador de cursos y el asistente con IA.</p><a class="btn primary" href="/demo/?as=docente">Probar demo</a></article>
-  <article class="prod"><span class="tag soon">Próximamente</span><h3>🏢 Plataforma empresa</h3><p>Tablero para Recursos Humanos: la formación de cada empleado y de cada área, cumplimiento y reportes.</p><a class="btn" href="#empresas">Ver qué incluye</a></article>
+  <article class="prod"><span class="tag">Disponible</span><h3><svg class="ico" aria-hidden="true"><use href="#i-student"/></svg> Plataforma alumno</h3><p>Panel personal con cursos, avance, calificaciones, certificados y logros. Aprende desde el celular o la computadora.</p><a class="btn" href="/demo/?as=alumno">Probar demo</a></article>
+  <article class="prod feature"><span class="tag">Disponible</span><h3><svg class="ico" aria-hidden="true"><use href="#i-teacher"/></svg> Plataforma docente</h3><p>Crea y edita cursos, evalúa, corrige y sigue a cada alumno. Incluye el Diseñador de cursos y el asistente con IA.</p><a class="btn primary" href="/demo/?as=docente">Probar demo</a></article>
+  <article class="prod"><span class="tag soon">Próximamente</span><h3><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg> Plataforma empresa</h3><p>Tablero para Recursos Humanos: la formación de cada empleado y de cada área, cumplimiento y reportes.</p><a class="btn" href="#empresas">Ver qué incluye</a></article>
  </div>
 </div></section>
 
@@ -368,9 +375,9 @@ footer a{font-weight:600}
   <h2>La formación de tu equipo, en un tablero.</h2>
   <p class="lead">Para Recursos Humanos y líderes de área: asignar cursos, saber quién los completó y demostrarlo en una auditoría.</p>
   <ul class="check" style="color:#fff">
-   <li><div><b>Avance por área y por persona</b><small style="color:#cfe0d6">Quién completó, quién está atrasado y quién no empezó.</small></div></li>
-   <li><div><b>Cursos obligatorios y vencimientos</b><small style="color:#cfe0d6">Inducción, seguridad y normas con fecha límite y recordatorios.</small></div></li>
-   <li><div><b>Reportes y constancias</b><small style="color:#cfe0d6">Exportás el estado de la capacitación y los certificados de cada empleado.</small></div></li>
+   <li><div><b>Avance por área y por persona</b><small style="color:#b9bdd0">Quién completó, quién está atrasado y quién no empezó.</small></div></li>
+   <li><div><b>Cursos obligatorios y vencimientos</b><small style="color:#b9bdd0">Inducción, seguridad y normas con fecha límite y recordatorios.</small></div></li>
+   <li><div><b>Reportes y constancias</b><small style="color:#b9bdd0">Exportás el estado de la capacitación y los certificados de cada empleado.</small></div></li>
   </ul>
  </div>
  <div class="dash" aria-hidden="true">
@@ -400,8 +407,8 @@ footer a{font-weight:600}
  <h2>Probalo ahora, sin registrarte.</h2>
  <p class="lead" style="margin-inline:auto">Entrá como docente para armar un curso o como alumno para cursarlo.</p>
  <div class="row">
-  <a class="btn primary" href="/demo/?as=docente">👩‍🏫 Demo docente</a>
-  <a class="btn" href="/demo/?as=alumno">🎓 Demo alumno</a>
+  <a class="btn primary" href="/demo/?as=docente"><svg class="ico" aria-hidden="true"><use href="#i-teacher"/></svg> Demo docente</a>
+  <a class="btn" href="/demo/?as=alumno"><svg class="ico" aria-hidden="true"><use href="#i-student"/></svg> Demo alumno</a>
   <a class="btn lime" id="contact" href="#" hidden>Quiero mi campus</a>
  </div>
 </div></section>
