@@ -1200,3 +1200,7 @@ button.rb-opt:hover{border-color:var(--line-strong,#a9bcae)}
 .tour-action{width:100%;background:#eef0fb;border-color:#c9cdf0;color:#2f3470;font-weight:650}
 .tour-skip{justify-self:center;min-height:40px;font-size:.85rem}
 @media(prefers-reduced-motion:reduce){.tour-spot,.tour-bar i{transition:none}}
+
+/* Tramo de video */
+.clip-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.5rem 1rem;align-items:end}
+.clip-fields>.bx-field-label,.clip-fields>.hint{grid-column:1/-1}

@@ -1,7 +1,7 @@
 // Herramientas del docente para crear, editar y eliminar actividades.
 // ctx = {db, course, items, unit, done(id)}  — done abre la actividad guardada (o ninguna) y vuelve a dibujar el aula.
 import {el,box,card,fold,btn,field,form,read,localInput,toIso,upload,signed,fileName,message} from './ui.js';
-import {parseResource,resourceLinks} from './resources.js';
+import {parseResource,resourceLinks,clipMeta,formatTime} from './resources.js';
 import {drillNames} from './drills.js';
 import {drillEditor,exerciseMode} from './drill-editor.js';
 import {readable,unitOrder} from './progress.js';
@@ -318,10 +318,20 @@ export function cardsBuilder(ctx,a){
 }
 
 export function linkBuilder(ctx,a){
- const current=a?resourceLinks(a).open:'';
- const fields=[...common(ctx,a,'video',{body:'Descripción',bodyRequired:false}),field('url','Enlace de YouTube o Google Drive','url',current)];
+ const current=a?resourceLinks(a).open:'',clip=a?.resource_provider==='youtube'?a.resource_meta||{}:{};
+ const clipBox=el('div',null,'clip-fields');
+ clipBox.append(el('span','Tramo del video (opcional, solo YouTube)','bx-field-label'),
+   field('clip_start','Desde','text',clip.start?formatTime(clip.start):'',{required:false,placeholder:'44:00'}),
+   field('clip_end','Hasta','text',clip.end?formatTime(clip.end):'',{required:false,placeholder:'1:06:00'}),
+   el('small','Para usar solo una parte de un video largo. El alumno ve únicamente ese tramo y se completa al llegar al final. Dejalo vacío para usar el video entero.','hint'));
+ const fields=[...common(ctx,a,'video',{body:'Descripción',bodyRequired:false}),field('url','Enlace de YouTube o Google Drive','url',current),clipBox];
  return form('',[...fields,el('small','Los videos de YouTube se reproducen con controles del campus: no se pueden adelantar ni abrir en YouTube. En Drive, compartí el archivo con las personas que cursan.')],a?'Guardar material':'Agregar al curso',async v=>{
-   const ref=parseResource(v.url),row={...await rowFrom(ctx,v,'video',a),...ref};
+   const ref=parseResource(v.url);
+   if(ref.resource_provider==='youtube'){
+     const typed=(v.clip_start||'').trim()||(v.clip_end||'').trim();
+     ref.resource_meta=typed?clipMeta(v.clip_start,v.clip_end):a?{}:ref.resource_meta;
+   }
+   const row={...await rowFrom(ctx,v,'video',a),...ref};
    if(a){
      if((a.kind==='video')!==(ref.resource_provider==='youtube'))throw Error('Para cambiar entre YouTube y Drive, agregá una actividad nueva.');
      await read(ctx.db.from('activities').update(row).eq('id',a.id));message('Material guardado.');return ctx.done(a.id);

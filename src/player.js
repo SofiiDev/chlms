@@ -38,9 +38,12 @@ function shell(title){
  * @param key      clave para recordar el avance (usuario + actividad + video)
  * @param locked   true: no se puede adelantar más allá de lo visto
  * @param onDone   se llama una vez cuando el video se vio completo
+ * @param start,end tramo opcional en segundos: se ve y se mide solo esa parte
  */
-export function youtubePlayer(id,{key,title='Video',locked=true,onDone}={}){
+export function youtubePlayer(id,{key,title='Video',locked=true,onDone,start=0,end=null}={}){
  const ui=shell(title),mem=memory('watch:'+key);let state=mem.get(),player,duration=0,warned=0;
+ const s0=Math.max(0,Math.floor(start||0)),s1=end>s0?Math.floor(end):null;
+ const span=()=>{const full=player?.getDuration?.()||0;return full?Math.max(0,Math.min(s1||full,full)-s0):0};
  const host=el('div');ui.stage.append(host);
  ui.wrap.classList.add('loading');
  function paint(t){
@@ -50,9 +53,9 @@ export function youtubePlayer(id,{key,title='Video',locked=true,onDone}={}){
  function finish(){if(!state.done){state.done=true;mem.set(state);ui.wrap.classList.add('watched');onDone?.()}}
  youtubeApi().then(YT=>{
    player=new YT.Player(host,{videoId:id,host:'https://www.youtube-nocookie.com',
-     playerVars:{controls:0,disablekb:1,modestbranding:1,rel:0,fs:0,iv_load_policy:3,playsinline:1,start:Math.floor(state.max)},
+     playerVars:{controls:0,disablekb:1,modestbranding:1,rel:0,fs:0,iv_load_policy:3,playsinline:1,start:s0+Math.floor(state.max),...(s1?{end:s1}:{})},
      events:{
-       onReady:()=>{ui.wrap.classList.remove('loading');duration=player.getDuration();paint(state.max)},
+       onReady:()=>{ui.wrap.classList.remove('loading');duration=span();paint(state.max)},
        onStateChange:e=>{
          const playing=e.data===YT.PlayerState.PLAYING;setLabel(ui.play,playing?'❚❚':'▶');ui.play.setAttribute('aria-label',playing?'Pausar':'Reproducir');
          if(e.data===YT.PlayerState.ENDED)finish();
@@ -64,25 +67,33 @@ export function youtubePlayer(id,{key,title='Video',locked=true,onDone}={}){
      if(!ui.wrap.isConnected){if(mounted){clearInterval(timer);player?.destroy?.()}return}
      mounted=true;
      if(!player?.getCurrentTime)return;
-     const t=player.getCurrentTime();duration||=player.getDuration();
+     duration||=span();
+     const abs=player.getCurrentTime(),t=abs-s0;
+     if(t<-1){player.seekTo(s0+state.max,true);return}
+     if(s1&&abs>=s1-0.5){if(player.getPlayerState?.()===1)player.pauseVideo();if(state.max<duration){state.max=duration;mem.set(state)}finish();paint(duration);return}
      if(locked&&!state.done&&t>state.max+2){
-       player.seekTo(state.max,true);
+       player.seekTo(s0+state.max,true);
        if(Date.now()-warned>3000){warned=Date.now();ui.note.textContent='Este video no se puede adelantar: miralo completo para continuar.'}
        return;
      }
-     if(t>state.max){state.max=t;mem.set(state)}
+     if(t>state.max){state.max=Math.min(t,duration||t);mem.set(state)}
      if(duration&&state.max>=duration-1.5)finish();
-     paint(t);
+     paint(Math.max(0,t));
    },500);
  });
- const toggle=()=>{if(!player?.getPlayerState)return;player.getPlayerState()===1?player.pauseVideo():player.playVideo()};
+ const toggle=()=>{
+   if(!player?.getPlayerState)return;
+   if(player.getPlayerState()===1)return player.pauseVideo();
+   if(s1&&player.getCurrentTime()>=s1-0.5)player.seekTo(s0,true);
+   player.playVideo();
+ };
  ui.shield.onclick=toggle;ui.play.onclick=toggle;
  ui.mute.onclick=()=>{if(!player)return;if(player.isMuted()){player.unMute();setLabel(ui.mute,'🔊')}else{player.mute();setLabel(ui.mute,'🔇')}};
  ui.track.onclick=e=>{
    if(!player||!duration)return;
    const r=ui.track.getBoundingClientRect(),target=duration*(e.clientX-r.left)/r.width;
    if(locked&&!state.done&&target>state.max){ui.note.textContent='Solo podés volver a partes que ya viste.';return}
-   player.seekTo(target,true);
+   player.seekTo(s0+target,true);
  };
  ui.wrap.addEventListener('keydown',e=>{if(e.key===' '||e.key==='k'){e.preventDefault();toggle()}});
  if(state.done)ui.wrap.classList.add('watched');

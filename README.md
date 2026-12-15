@@ -218,6 +218,10 @@ Los enlaces viejos de verificación de certificados (`/?cert=…`) y los enlaces
 
 Para probarlo localmente: `npm start` (construye y sirve `/`, `/campus/` y `/demo/` en http://localhost:4173).
 
+## Tramos de video
+
+En una actividad de video de YouTube se puede elegir **Desde** y **Hasta**, por ejemplo `44:00` y `1:06:00`. El alumno ve solo ese tramo, que no se puede adelantar, y la actividad se completa al llegar al final. Así un video largo se reparte entre varias unidades. También se toman `t=`, `start=` y `end=` del enlace. Se guarda en `resource_meta` y no requiere migraciones.
+
 ## Guía para crear un curso y agenda en otros calendarios
 
 **Guía interactiva:** resalta partes reales de la pantalla y explica cada paso. No requiere migraciones.

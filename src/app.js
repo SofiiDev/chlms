@@ -784,7 +784,7 @@ async function content(ctx){
    if(a.blocks?.length)lessonSlot.replaceWith(renderBlocks(a.blocks,{images:blockImages,files:material,video:id=>{const k=watchKey(id);if(protect)gated.push(k);return youtubePlayer(id,{key:k,title:a.title,locked:!teacher,onDone:onWatched})}}));
    if(a.resource_provider==='youtube'){
      const k=watchKey(a.resource_id);if(protect)gated.push(k);
-     viewer.append(youtubePlayer(a.resource_id,{key:k,title:a.title,locked:!teacher,onDone:onWatched}));
+     viewer.append(youtubePlayer(a.resource_id,{key:k,title:a.title,locked:!teacher,onDone:onWatched,start:a.resource_meta?.start,end:a.resource_meta?.end}));
    }else if(a.resource_provider==='drive')viewer.append(driveViewer({ref:a,title:''}));
    else if(a.resource_provider)viewer.append(externalMaterial(a));
    else if(a.kind==='video'&&a.video_path){
