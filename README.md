@@ -204,6 +204,37 @@ Correr `021_company_plans.sql` después de la 019 y la 020. Agrega lo siguiente:
   - Desde el detalle se puede inscribir a los pendientes, descargar el CSV y editar o eliminar el plan. Al eliminarlo se conserva el avance de cada persona.
 - **Seguridad:** todo pasa por funciones que verifican que quien llama sea responsable de la empresa. Un plan solo puede usar cursos con inscripción abierta o dictados por el propio responsable; los cursos cerrados o con clave de otros docentes quedan afuera.
 
+## Catálogo de cursos y cursos de idiomas (migración 023)
+
+Correr `023_course_catalog.sql` después de la 022. Agrega lo siguiente:
+
+- **Datos del curso:** categoría (por ejemplo «Idiomas»), nivel y duración estimada en horas. El docente los carga en el formulario del curso, en el bloque «Catálogo».
+- **Pestaña Catálogo del panel de empresa:** reemplaza a «Cursos».
+  - Muestra los cursos que la empresa puede usar: los de inscripción abierta y los que dicta el propio responsable.
+  - Se puede buscar y filtrar por categoría.
+  - Cada curso abre su presentación y su temario: unidades y actividades, sin respuestas ni datos de alumnos.
+  - Se tildan varios cursos con «Sumar al plan» y, desde la barra inferior, «Crear plan» abre el formulario con esos cursos ya elegidos.
+  - Debajo sigue el avance de la empresa en cada curso.
+- **Planes:** los cursos se ordenan con ↑ ↓ en el orden sugerido para cursarlos. El formulario muestra la duración total y el resumen de cada curso para agregar.
+- Sin la migración, el catálogo funciona igual pero sin temario, categoría ni duración, y muestra un aviso.
+
+### Cursos de idiomas listos para usar
+
+En `content/idiomas.js` hay tres cursos de idiomas:
+
+- Inglés para el trabajo · Inicial (A1–A2), 12 h.
+- Inglés para el trabajo · Intermedio (B1), 16 h.
+- Portugués para negocios · Inicial, 12 h.
+
+Cada uno tiene 3 unidades con lección, tarjetas de vocabulario, ejercicio de completar y autoevaluación, más un examen final. La demo ya los incluye.
+
+Para cargarlos en el campus real:
+
+1. Abrí `supabase/seed/cursos_idiomas.sql` y cambiá el correo de la línea `docente` por el de la cuenta docente que los va a dictar.
+2. Pegalo en el editor SQL de Supabase y ejecutalo.
+
+Quedan con inscripción abierta y se pueden editar como cualquier curso. Si se corre dos veces, no duplica nada. Si cambiás `content/idiomas.js`, regenerá el script con `node scripts/idiomas-sql.mjs`.
+
 ## Administración completa del panel de empresa (migración 022)
 
 Correr `022_company_crud.sql` después de la 021. Agrega lo siguiente:

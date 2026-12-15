@@ -1317,3 +1317,57 @@ button.rb-opt:hover{border-color:var(--line-strong,#a9bcae)}
 .co-two{align-items:start}
 .co-two .co-roster{max-height:340px;overflow:auto}
 .company .co-form{max-width:none}
+/* Panel empresa: catálogo de cursos */
+.co-cat-chips{display:flex;flex-wrap:wrap;gap:6px}
+.co-cat-chip{min-height:44px;padding:6px 12px;border-radius:999px;font-size:.85rem}
+.co-cat-chip[aria-pressed=true]{background:var(--brand,#1a413e);color:#fff;border-color:transparent}
+.co-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}
+.co-cat-card{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:#fff;min-width:0}
+.co-cat-card.picked{border-color:#9cc98a;box-shadow:0 0 0 2px #d8f0c4}
+.co-cat-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.75rem}
+.co-cat-tag{background:#e8f3df;color:#2c5a22;border-radius:999px;padding:2px 9px;font-weight:600}
+.co-cat-info{color:var(--muted)}
+.co-cat-info+.co-cat-info::before{content:'·';margin-right:6px}
+.co-cat-title{all:unset;cursor:pointer;font-weight:700;font-size:1rem;line-height:1.3;min-height:44px;display:flex;align-items:center;overflow-wrap:anywhere}
+.co-cat-title:hover{text-decoration:underline}
+.co-cat-title:focus-visible{outline:2px solid var(--brand,#1a413e);outline-offset:2px;border-radius:4px}
+.co-cat-sum{margin:0;font-size:.85rem;color:var(--ink-soft,#3d4a43);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.co-cat-stats{color:#2c5a22;font-size:.78rem}
+.co-cat-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+.co-cart-pick{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:.85rem;font-weight:600}
+.co-cart-pick input{width:18px;height:18px;margin:0;accent-color:var(--brand,#1a413e)}
+.co-cartbar{position:sticky;bottom:10px;z-index:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin:10px 0;border-radius:var(--r);background:#1a413e;color:#fff;box-shadow:0 6px 20px #0003}
+.co-cartbar-txt{flex:1 1 220px;min-width:0;display:grid}
+.co-cartbar-txt small{opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-cartbar .co-link{color:#fff}
+.co-cartbar .primary{background:#d8f0c4;color:#1a413e}
+.co-subhead{margin:18px 0 8px;font-size:1rem}
+.co-coursedetail{display:block}.co-coursedetail>*+*{margin-top:6px}.co-coursedetail h2{margin:6px 0 4px}
+.co-course-sum{margin:0 0 4px;font-size:1rem}
+.co-intro p{margin:0 0 8px;white-space:pre-line}
+.co-unit{padding:8px 0;border-top:1px solid var(--line)}
+.co-unit:first-of-type{border-top:0}
+.co-unit h4{margin:0;display:inline;font-size:.95rem}
+.co-unit>small{margin-left:8px}
+.co-unit-items{margin:6px 0 0;padding-left:22px;display:grid;gap:4px}
+.co-unit-items li{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}
+.co-kind{color:var(--muted);font-size:.75rem;white-space:nowrap}
+/* Planes: cursos en orden */
+.co-chosen{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px}
+.co-chosen li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+.co-chosen li.co-chosen-empty{display:block;padding:10px;border-style:dashed}
+.co-step{width:26px;height:26px;border-radius:50%;background:#e8f3df;color:#2c5a22;display:grid;place-items:center;font-weight:700;font-size:.8rem}
+.co-total{margin:0 0 8px}
+.co-pool-head{margin:10px 0 6px;font-size:.9rem}
+.co-pool{display:grid;gap:4px;max-height:360px;overflow:auto;margin:6px 0}
+.co-pool-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.co-pool-sum{color:var(--ink-soft,#3d4a43);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:520px){
+ .co-cat-grid{grid-template-columns:1fr}
+ .co-chosen li{grid-template-columns:auto minmax(0,1fr)}
+ .co-chosen li .co-row-tools{grid-column:1/-1;justify-content:flex-end}
+ .co-pool-row{grid-template-columns:1fr}
+}
+.course-meta-row{display:grid;grid-template-columns:2fr 1.4fr 1fr;gap:10px}
+@media(max-width:620px){.course-meta-row{grid-template-columns:1fr}}
+.co-chosen .co-who strong,.co-pool .co-who strong{white-space:normal}

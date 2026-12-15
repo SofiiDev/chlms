@@ -16,7 +16,7 @@ const CELL={
  done:['Aprobado','approved'],progress:['En curso','progress'],start:['Sin empezar','neutral'],
  pending:['No inscripto','warn'],noaccount:['Sin cuenta','neutral']
 };
-let state={tab:'Avance',q:'',area:'',role:'',status:'',limit:PAGE,plan:null,rosterQ:'',rosterLimit:PAGE,sel:new Set(),editing:null};
+let state={cart:[],course:null,cat:'',catQ:'',planDraft:null,tab:'Avance',q:'',area:'',role:'',status:'',limit:PAGE,plan:null,rosterQ:'',rosterLimit:PAGE,sel:new Set(),editing:null};
 let lastOrg=null;
 
 /** Empresas que administra el usuario (vacío si no administra ninguna o la migración 019 no está aplicada). */
@@ -147,7 +147,22 @@ function progressTab(people,org,redraw){
 }
 
 // ---------- Cursos ----------
-function coursesTab(people){
+// ---------- Catálogo de cursos ----------
+const KIND={lesson:'Lección',video:'Video',resource:'Material',cards:'Tarjetas',exercise:'Ejercicio',practice:'Autoevaluación',assignment:'Tarea',exam:'Examen'};
+const hoursText=h=>h?(Number(h)%1?String(Number(h)).replace('.',','):Number(h))+' h':'';
+const courseMeta=c=>[c.units?.length?plural(c.units.length,'unidad','unidades'):null,plural(c.activities,'actividad','actividades'),c.assessments?plural(c.assessments,'evaluación','evaluaciones'):null].filter(Boolean).join(' · ');
+/** Cursos que la empresa puede usar en sus planes, con temario (migración 023) o sin él (021). */
+async function loadCatalog(ctx){
+ if(ctx.catalog)return ctx.catalog;
+ const {data,error}=await ctx.db.rpc('org_course_catalog',{oid:ctx.org.id});
+ if(!error)ctx.catalog={legacy:false,courses:(data||[]).map(c=>({...c,hours:c.hours==null?null:Number(c.hours),units:c.units||[]}))};
+ else{
+   const old=await read(ctx.db.rpc('org_plan_courses_available',{oid:ctx.org.id}));
+   ctx.catalog={legacy:true,courses:(old||[]).map(c=>({...c,intro:'',category:'',level:'',hours:null,assessments:0,units:[]}))};
+ }
+ return ctx.catalog;
+}
+function courseStatsMap(people){
  const map=new Map();
  for(const p of people)for(const c of p.courses){
    const x=map.get(c.id)||{title:c.title,n:0,percent:0,approved:0,late:0};
@@ -155,8 +170,104 @@ function coursesTab(people){
    if(!c.approved&&(!c.last||Date.now()-Date.parse(c.last)>INACTIVE_DAYS*DAY))x.late++;
    map.set(c.id,x);
  }
+ return map;
+}
+const statsLine=x=>x?plural(x.n,'inscripto','inscriptos')+' de la empresa · avance '+Math.round(x.percent/x.n)+'% · '+x.approved+' aprobados':null;
+function metaRow(c){
+ const m=el('div',null,'co-cat-meta');
+ if(c.category)m.append(el('span',c.category,'co-cat-tag'));
+ for(const t of [c.level,hoursText(c.hours)])if(t)m.append(el('span',t,'co-cat-info'));
+ return m;
+}
+function cartToggle(c,redraw){
+ const l=el('label',null,'co-cart-pick'),i=el('input');i.type='checkbox';i.checked=state.cart.includes(c.id);
+ i.setAttribute('aria-label','Sumar «'+c.title+'» al plan');
+ i.onchange=()=>{state.cart=i.checked?[...state.cart,c.id]:state.cart.filter(x=>x!==c.id);redraw()};
+ l.append(i,el('span','Sumar al plan'));return l;
+}
+function startPlan(ids,redraw){state.planDraft=[...ids];state.cart=[];state.tab='Planes';state.plan='new';redraw()}
+function cartBar(ctx,courses){
+ if(!state.cart.length)return null;
+ const bar=el('div',null,'co-cartbar');bar.setAttribute('role','region');bar.setAttribute('aria-label','Cursos elegidos para un plan');
+ const names=state.cart.map(id=>courses.find(c=>c.id===id)?.title).filter(Boolean);
+ const hours=state.cart.reduce((t,id)=>t+(courses.find(c=>c.id===id)?.hours||0),0);
+ const txt=el('div',null,'co-cartbar-txt');
+ txt.append(el('strong',plural(names.length,'curso elegido','cursos elegidos')+(hours?' · '+hoursText(hours):'')),el('small',names.join(' → ')));
+ bar.append(txt,btn('Vaciar',()=>{state.cart=[];ctx.redraw()},'co-link'),btn('➕ Crear plan',()=>startPlan(state.cart,ctx.redraw),'primary'));
+ return bar;
+}
+
+async function catalogTab(ctx){
+ const {people,redraw}=ctx,{legacy,courses}=await loadCatalog(ctx),stats=courseStatsMap(people);
+ const open=state.course&&courses.find(c=>c.id===state.course);
+ if(open)return courseDetail(ctx,open,stats.get(open.id),courses);
  const wrap=el('div',null,'co-pane');
- if(!map.size){wrap.append(el('p','Ningún empleado está inscripto en cursos todavía. Creá un plan de capacitación para asignarlos.','muted co-empty'));return wrap}
+ wrap.append(el('p','Los cursos que podés usar en los planes de capacitación: los de inscripción abierta y los que dictás vos. Abrí uno para ver de qué trata y su temario, o tildá varios y armá un plan con ellos.','muted'));
+ if(legacy)wrap.append(el('p','⚠ Para ver la presentación, el temario, la categoría y la duración de cada curso hay que correr la migración 023_course_catalog.sql en Supabase.','pt-warn'));
+ const cats=[...new Set(courses.map(c=>c.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ if(state.cat&&!cats.includes(state.cat))state.cat='';
+ const bar=el('div',null,'co-filters');
+ bar.append(search('Buscar curso',state.catQ,v=>{state.catQ=v;redraw(true)}));
+ if(cats.length){
+   const chips=el('div',null,'co-cat-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label','Categorías');
+   for(const [v,t] of [['','Todas'],...cats.map(c=>[c,c])]){
+     const n=v?courses.filter(c=>c.category===v).length:courses.length;
+     const b=btn(t+' · '+n,()=>{state.cat=v;redraw()},'co-cat-chip');b.setAttribute('aria-pressed',String(state.cat===v));chips.append(b);
+   }
+   bar.append(chips);
+ }
+ wrap.append(bar);
+ const q=state.catQ.trim().toLowerCase();
+ const list=courses.filter(c=>(!state.cat||c.category===state.cat)&&(!q||[c.title,c.summary,c.category,c.level].join(' ').toLowerCase().includes(q)));
+ const grid=el('div',null,'co-cat-grid');
+ for(const c of list){
+   const card=el('article',null,'co-cat-card'+(state.cart.includes(c.id)?' picked':''));
+   const title=el('button',c.title,'co-cat-title');title.type='button';title.onclick=()=>{state.course=c.id;redraw()};
+   card.append(metaRow(c),title);
+   if(c.summary)card.append(el('p',c.summary,'co-cat-sum'));
+   card.append(el('small',courseMeta(c),'muted'));
+   const st=statsLine(stats.get(c.id));if(st)card.append(el('small',st,'co-cat-stats'));
+   const foot=el('div',null,'co-cat-foot');foot.append(cartToggle(c,redraw),btn('Ver temario',()=>{state.course=c.id;redraw()}));
+   card.append(foot);grid.append(card);
+ }
+ if(!courses.length)wrap.append(el('p','No hay cursos disponibles: los planes usan cursos con inscripción abierta o que dictes vos.','muted co-empty'));
+ else if(!list.length)wrap.append(el('p','Ningún curso coincide con la búsqueda.','muted co-empty'));
+ wrap.append(grid);
+ const cb=cartBar(ctx,courses);if(cb)wrap.append(cb);
+ // Avance de la empresa en todos los cursos donde hay empleados (también los que no están en el catálogo).
+ if(stats.size){wrap.append(el('h3','Avance de la empresa por curso','co-subhead'),courseProgress(stats))}
+ return wrap;
+}
+
+function courseDetail(ctx,c,stats,courses){
+ const {redraw}=ctx,wrap=el('div',null,'co-pane co-coursedetail');
+ const top=el('div',null,'co-pane-head');
+ const picked=state.cart.includes(c.id);
+ const acts=el('div',null,'co-actions');
+ acts.append(btn(picked?'✓ En el plan':'➕ Sumar al plan',()=>{state.cart=picked?state.cart.filter(x=>x!==c.id):[...state.cart,c.id];redraw()},picked?'':'primary'),
+   btn('Crear plan con este curso',()=>startPlan(state.cart.includes(c.id)?state.cart:[...state.cart,c.id],redraw)));
+ top.append(btn('← Catálogo',()=>{state.course=null;redraw()},'co-link'),acts);
+ wrap.append(top,metaRow(c),el('h2',c.title));
+ if(c.summary)wrap.append(el('p',c.summary,'co-course-sum'));
+ wrap.append(el('small',courseMeta(c),'muted'));
+ const st=statsLine(stats);if(st)wrap.append(el('p',st,'co-cat-stats'));
+ if(c.intro){const intro=el('section',null,'co-card co-intro');intro.append(el('h3','Presentación'));for(const par of c.intro.split(/\n{2,}/))intro.append(el('p',par));wrap.append(intro)}
+ const syl=el('section',null,'co-card');syl.append(el('h3','Temario'));
+ if(!c.units.length)syl.append(el('p','El temario se ve después de correr la migración 023.','muted'));
+ c.units.forEach((u,i)=>{
+   const unit=el('div',null,'co-unit');
+   unit.append(el('h4',(i+1)+'. '+u.name),el('small',plural(u.items.length,'actividad','actividades'),'muted'));
+   const ol=el('ol',null,'co-unit-items');
+   for(const it of u.items){const li=el('li');li.append(el('span',it.title),el('span',KIND[it.kind]||it.kind,'co-kind'));ol.append(li)}
+   unit.append(ol);syl.append(unit);
+ });
+ wrap.append(syl);
+ const cb=cartBar(ctx,courses);if(cb)wrap.append(cb);
+ return wrap;
+}
+
+function courseProgress(map){
+ const wrap=el('div');
  const head=el('div',null,'co-thead co-thead-courses');for(const t of ['Curso','Avance medio','Aprobados','Alertas'])head.append(el('span',t));
  const rows=el('div',null,'co-list');
  for(const x of [...map.values()].sort((a,b)=>b.n-a.n)){
@@ -205,7 +316,7 @@ function plansTab(ctx){
  const open=plans.find(p=>p.id===state.plan);if(open)return planDetail(ctx,open);
  const top=el('div',null,'co-pane-head');
  top.append(el('p','Un plan reúne cursos con una fecha límite y se asigna a toda la empresa, a sectores, a puestos o a personas. Quien ya tiene cuenta queda inscripto al guardarlo; el resto, cuando entra al campus por primera vez.','muted'),
-   btn('➕ Nuevo plan',()=>{state.plan='new';redraw()},'primary'));
+   (()=>{const g=el('div',null,'co-actions');g.append(btn('🎓 Elegir del catálogo',()=>{state.tab='Catálogo';state.plan=null;redraw()}),btn('➕ Nuevo plan',()=>{state.plan='new';redraw()},'primary'));return g})());
  wrap.append(top);
  if(!plans.length){wrap.append(el('p','Todavía no hay planes. Creá el primero, por ejemplo «Inducción» para toda la empresa o «Seguridad e higiene» para Operaciones.','muted co-empty'));return wrap}
  const list=el('div',null,'co-plans');
@@ -297,7 +408,7 @@ function checklist(name,items,selected,{counts,searchable}={}){
 
 async function planForm(ctx,plan){
  const {db,org,people,reload,redraw}=ctx,wrap=el('div',null,'co-pane');
- const available=await read(db.rpc('org_plan_courses_available',{oid:org.id}));
+ const {courses:available,legacy}=await loadCatalog(ctx);
  const f=el('form',null,'co-form');
  const name=el('input');name.required=true;name.maxLength=120;name.value=plan?.name||'';name.placeholder='Por ejemplo: Inducción 2027';
  const desc=el('textarea');desc.rows=2;desc.maxLength=1000;desc.value=plan?.description||'';desc.placeholder='Para qué es el plan (opcional)';
@@ -323,20 +434,53 @@ async function planForm(ctx,plan){
  const reach=el('p',null,'co-reach');reach.setAttribute('role','status');
  who.append(modes,pick,reach);f.append(who);
 
- // Cursos
- const chosen=new Set(plan?.courses||[]);
- const cs=el('fieldset',null,'co-block');cs.append(el('legend','Cursos del plan'));
- if(!available.length)cs.append(el('p','No hay cursos disponibles: los planes usan cursos con inscripción abierta o que dictes vos.','muted'));
- else cs.append(checklist('course',available.map(c=>[c.id,c.title,plural(c.activities,'actividad','actividades')]),chosen,{searchable:available.length>8}),
-   el('small','Solo aparecen los cursos con inscripción abierta o que dictás vos.','muted'));
+ // Cursos, en el orden sugerido para cursarlos
+ const draft=plan?plan.courses:(state.planDraft||[]);state.planDraft=null;
+ const order=draft.filter(id=>available.some(c=>c.id===id));
+ const byId=id=>available.find(c=>c.id===id);
+ const cs=el('fieldset',null,'co-block');cs.append(el('legend','Cursos del plan, en orden'));
+ if(draft.length>order.length)cs.append(el('p','⚠ '+plural(draft.length-order.length,'curso ya no está disponible y se quita','cursos ya no están disponibles y se quitan')+' del plan al guardar (les cerraron la inscripción).','pt-warn'));
+ if(legacy)cs.append(el('p','⚠ Para ver la duración y el temario de cada curso hay que correr la migración 023_course_catalog.sql.','pt-warn'));
+ const chosenList=el('ol',null,'co-chosen'),total=el('p',null,'co-total muted');
+ const pool=el('div',null,'co-pool');
+ let lastQ='';
+ function paintChosen(){
+   chosenList.replaceChildren();
+   if(!order.length)chosenList.append(el('li','Todavía no elegiste cursos: agregalos desde la lista de abajo.','muted co-chosen-empty'));
+   order.forEach((id,i)=>{
+     const c=byId(id),li=el('li'),txt=el('div',null,'co-who');
+     txt.append(el('strong',c.title),el('small',[c.category,hoursText(c.hours),courseMeta(c)].filter(Boolean).join(' · ')));
+     const t=el('div',null,'co-row-tools');
+     const mv=(d,label,g)=>{const b=btn(g,()=>{const j=i+d;[order[i],order[j]]=[order[j],order[i]];paintChosen();update()},'co-remove ico-only');
+       b.disabled=i+d<0||i+d>=order.length;b.setAttribute('aria-label',label+' «'+c.title+'»');b.title=label;return b};
+     const rm=btn('✕',()=>{order.splice(i,1);paintChosen();paintPool(lastQ);update()},'co-remove ico-only');rm.setAttribute('aria-label','Quitar «'+c.title+'» del plan');rm.title='Quitar';
+     t.append(mv(-1,'Subir','↑'),mv(1,'Bajar','↓'),rm);
+     li.append(el('span',String(i+1),'co-step'),txt,t);chosenList.append(li);
+   });
+   const h=order.reduce((s,id)=>s+(byId(id)?.hours||0),0);
+   total.textContent=order.length?plural(order.length,'curso','cursos')+(h?' · duración estimada '+hoursText(h):''):'';
+ }
+ function paintPool(term){
+   lastQ=term;pool.replaceChildren();
+   const rest=available.filter(c=>!order.includes(c.id)&&(!term||[c.title,c.summary,c.category,c.level].join(' ').toLowerCase().includes(term)));
+   for(const c of rest.slice(0,40)){
+     const row=el('div',null,'co-pool-row'),txt=el('div',null,'co-who');
+     txt.append(el('strong',c.title),el('small',[c.category,c.level,hoursText(c.hours),courseMeta(c)].filter(Boolean).join(' · ')));
+     if(c.summary)txt.append(el('small',c.summary,'co-pool-sum'));
+     row.append(txt,btn('➕ Agregar',()=>{order.push(c.id);paintChosen();paintPool(lastQ);update()}));pool.append(row);
+   }
+   if(!rest.length)pool.append(el('small',available.length?'No quedan cursos para agregar con esa búsqueda.':'No hay cursos disponibles: los planes usan cursos con inscripción abierta o que dictes vos.','muted'));
+ }
+ cs.append(chosenList,total,el('h4','Agregar cursos','co-pool-head'),search('Buscar curso para agregar','',v=>paintPool(v.trim().toLowerCase())),pool,
+   el('small','Solo aparecen los cursos con inscripción abierta o que dictás vos. En la pestaña Catálogo podés ver el temario de cada uno.','muted'));
  f.append(cs);
  const update=()=>{
    const draft={all_members:all,areas:[...areas],roles:[...roles],emails:[...emails]};
    const t=all||areas.size||roles.size||emails.size?targets(draft,people):[];
    const noAcc=t.filter(p=>!p.account).length;
-   reach.textContent=t.length?'Se asigna a '+plural(t.length,'persona','personas')+(noAcc?' ('+noAcc+' todavía sin cuenta: se inscriben al entrar)':'')+' · '+plural(chosen.size,'curso','cursos'):'Elegí a quién se asigna.';
+   reach.textContent=t.length?'Se asigna a '+plural(t.length,'persona','personas')+(noAcc?' ('+noAcc+' todavía sin cuenta: se inscriben al entrar)':'')+' · '+plural(order.length,'curso','cursos'):'Elegí a quién se asigna.';
  };
- f.addEventListener('pick',update);update();
+ f.addEventListener('pick',update);paintChosen();paintPool('');update();
 
  const save=el('button',plan?'Guardar cambios':'Crear plan e inscribir','primary');save.type='submit';
  const actions=el('div',null,'co-actions');actions.append(save,btn('Cancelar',()=>{state.plan=plan?plan.id:null;redraw()}));
@@ -344,10 +488,10 @@ async function planForm(ctx,plan){
  f.onsubmit=async e=>{
    e.preventDefault();save.disabled=true;
    try{
-     if(!chosen.size)throw new Error('Elegí al menos un curso.');
+     if(!order.length)throw new Error('Elegí al menos un curso.');
      if(!all&&!areas.size&&!roles.size&&!emails.size)throw new Error('Elegí a quién se asigna el plan.');
      const id=await read(db.rpc('org_save_plan',{oid:org.id,pid:plan?.id||null,plan_name:name.value.trim(),plan_description:desc.value.trim(),plan_due:due.value||null,
-       plan_all:all,plan_areas:all?[]:[...areas],plan_roles:all?[]:[...roles],plan_emails:all?[]:[...emails],course_ids:available.filter(c=>chosen.has(c.id)).map(c=>c.id)}));
+       plan_all:all,plan_areas:all?[]:[...areas],plan_roles:all?[]:[...roles],plan_emails:all?[]:[...emails],course_ids:[...order]}));
      state.plan=id;await reload();message(plan?'Plan guardado.':'Plan creado: ya están inscriptas las personas que tienen cuenta.');
    }catch(err){message(err.message)}finally{save.disabled=false}
  };
@@ -613,7 +757,7 @@ async function companyTab(ctx){
 
 // ---------- Panel ----------
 export async function companyPanel({db,orgs,org,onOrg,goLearning,refreshOrgs=async()=>{}}){
- if(lastOrg!==org.id){state={...state,q:'',area:'',role:'',status:'',plan:null,limit:PAGE,rosterQ:'',rosterLimit:PAGE,sel:new Set(),editing:null};lastOrg=org.id}
+ if(lastOrg!==org.id){state={...state,cart:[],course:null,cat:'',catQ:'',planDraft:null,q:'',area:'',role:'',status:'',plan:null,limit:PAGE,rosterQ:'',rosterLimit:PAGE,sel:new Set(),editing:null};lastOrg=org.id}
  const people=summarize(await read(db.rpc('org_report',{oid:org.id})));
  let plans=[],plansError=null,courseNames=new Map();
  for(const p of people)for(const c of p.courses)courseNames.set(c.id,c.title);
@@ -656,15 +800,15 @@ export async function companyPanel({db,orgs,org,onOrg,goLearning,refreshOrgs=asy
    const focused=keepFocus&&document.activeElement?.type==='search'?document.activeElement.getAttribute('aria-label'):null;
    const pos=focused?document.activeElement.selectionStart:0;
    for(const b of tabs.children){const on=b.dataset.tab===state.tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
-   const view=state.tab==='Avance'?progressTab(people,org,draw):state.tab==='Planes'?await plansTab(ctx):state.tab==='Cursos'?coursesTab(people):state.tab==='Nómina'?rosterTab(ctx):await companyTab(ctx);
+   const view=state.tab==='Avance'?progressTab(people,org,draw):state.tab==='Planes'?await plansTab(ctx):state.tab==='Catálogo'?await catalogTab(ctx):state.tab==='Nómina'?rosterTab(ctx):await companyTab(ctx);
    panel.replaceChildren(await view);
    if(focused){const i=panel.querySelector('input[aria-label="'+focused+'"]');if(i){i.focus();i.setSelectionRange(pos,pos)}}
  }
  ctx.redraw=k=>draw(k).catch(e=>message(e.message));
- for(const [t,icon,n] of [['Avance','👥',people.length],['Planes','☰',plans.length],['Cursos','🎓',new Set(enrol.map(c=>c.id)).size],['Nómina','✎',null],['Empresa','🏢',null]]){
+ for(const [t,icon,n] of [['Avance','👥',people.length],['Planes','☰',plans.length],['Catálogo','🎓',null],['Nómina','✎',null],['Empresa','🏢',null]]){
    const b=el('button',icon+' '+t,'co-tab');b.type='button';b.setAttribute('role','tab');b.dataset.tab=t;
    if(n)b.append(el('span',String(n),'co-tab-n'));
-   b.onclick=()=>{state.tab=t;if(t!=='Planes')state.plan=null;state.editing=null;ctx.redraw()};tabs.append(b);
+   b.onclick=()=>{state.tab=t;if(t!=='Planes')state.plan=null;state.course=null;state.editing=null;ctx.redraw()};tabs.append(b);
  }
  tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const bs=[...tabs.children],i=bs.findIndex(b=>b.dataset.tab===state.tab);
    const n=bs[(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length];state.tab=n.dataset.tab;ctx.redraw();setTimeout(()=>tabs.querySelector('[aria-selected=true]')?.focus(),50)};

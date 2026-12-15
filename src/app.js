@@ -167,6 +167,13 @@ function login(register=false,email=''){
 function courseForm(course){
  const imageTypes='image/png,image/jpeg,image/webp,image/gif';
  const fields=[field('title','Nombre del curso','text',course?.title,{maxLength:160}),field('summary','Descripción breve (se ve en el catálogo)','textarea',course?.summary,{required:false})];
+ const withList=(f,id,opts)=>{const i=f.querySelector('input'),dl=el('datalist');dl.id=id;for(const o of opts){const x=el('option');x.value=o;dl.append(x)}i.setAttribute('list',id);f.append(dl);return f};
+ const catalog=card(el('h4','Catálogo'),el('p','Ayudan a las empresas a encontrar el curso y a armar sus planes de capacitación.','muted'));
+ const row=el('div',null,'course-meta-row');
+ row.append(withList(field('category','Categoría','text',course?.category||'',{required:false,maxLength:60,placeholder:'Por ejemplo: Idiomas'}),'dl-category',['Idiomas','Habilidades blandas','Seguridad e higiene','Tecnología','Gestión','Atención al cliente']),
+   withList(field('level','Nivel','text',course?.level||'',{required:false,maxLength:40,placeholder:'Inicial, Intermedio…'}),'dl-level',['Inicial','Intermedio','Avanzado','Todos los niveles']),
+   field('hours','Duración estimada (horas)','number',course?.hours??'',{required:false,min:0.5,max:999,step:0.5}));
+ catalog.append(row);fields.push(catalog);
  const intro=card(el('h4','Portada y presentación'),el('p','Se ven en el catálogo antes de inscribirse: contá de qué se trata el curso.','muted'));intro.classList.add('intro-editor');
  if(course?.cover_path){const t=el('img',null,'thumb');t.src=showcase(course.cover_path);t.alt='';intro.append(t,field('drop_cover','Quitar la portada','checkbox',false))}
  intro.append(field('cover','Imagen de portada (hasta 5 MB)','file','',{accept:imageTypes,required:false}),
@@ -185,7 +192,9 @@ function courseForm(course){
    if(cover)row.cover_path=cover;else if(v.drop_cover)row.cover_path=null;
    const file=await upload(db,'course-showcase',id,v.intro_file,30);
    if(file){row.intro_file=file;row.intro_file_name=v.intro_file.name}else if(v.drop_file){row.intro_file=null;row.intro_file_name=null}
-   await read(db.from('courses').update(row).eq('id',id));
+   const meta={category:v.category?.trim()||'',level:v.level?.trim()||'',hours:v.hours?Number(v.hours):null};
+   try{await read(db.from('courses').update({...row,...meta}).eq('id',id))}
+   catch(e){if(!/category|level|hours|schema cache/i.test(e.message))throw e;await read(db.from('courses').update(row).eq('id',id));message('Curso guardado. Para guardar la categoría, el nivel y la duración hay que correr la migración 023 en Supabase.');await render();return}
    message(course?'Curso actualizado.':'Curso creado.');await render();
  });
 }

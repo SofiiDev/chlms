@@ -228,6 +228,18 @@ const rpc={
    if(!manages(oid))return fail('No administrás esta empresa');
    return ok(data.courses.filter(c=>(c.enrol_mode||'open')==='open'||c.owner_id===uid()).map(c=>({id:c.id,title:c.title,summary:(c.summary||'').slice(0,200),activities:data.activities.filter(a=>a.course_id===c.id).length})).sort((a,b)=>a.title.localeCompare(b.title)));
  },
+ // Migración 023: catálogo con temario.
+ org_course_catalog({oid}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   return ok(data.courses.filter(c=>(c.enrol_mode||'open')==='open'||c.owner_id===uid()).map(c=>{
+     const acts=data.activities.filter(a=>a.course_id===c.id).sort((x,y)=>(x.position??0)-(y.position??0));
+     const order=c.module_order||[],names=[...new Set(acts.map(a=>a.module))];
+     const rank=m=>{const i=order.indexOf(m);return i>=0?i:1000+names.indexOf(m)};
+     return {id:c.id,title:c.title,summary:c.summary||'',intro:c.intro_body||'',category:c.category||'',level:c.level||'',hours:c.hours??null,
+       activities:acts.length,assessments:acts.filter(a=>['exam','practice','assignment'].includes(a.kind)).length,
+       units:names.sort((x,y)=>rank(x)-rank(y)).map(name=>({name,items:acts.filter(a=>a.module===name).map(a=>({title:a.title,kind:a.kind}))}))};
+   }).sort((a,b)=>a.category.localeCompare(b.category)||a.title.localeCompare(b.title)));
+ },
  org_plan_enrol({pid}){
    const p=(data.org_plans||[]).find(x=>x.id===pid);if(!p||!manages(p.org_id))return fail('No administrás este plan');
    const ids=new Map([...Object.values(USERS).map(u=>[u.email,u.id]),...Object.entries(data.extraUsers||{}).map(([id,e])=>[e,id])]);

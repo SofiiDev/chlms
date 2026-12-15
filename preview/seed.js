@@ -4,7 +4,8 @@ export const USERS={
  alumno:{id:'u-alumno',email:'alumno@campus.test'},
  empresa:{id:'u-empresa',email:'rrhh@campus.test'}
 };
-export const SEED_VERSION=4;
+import {LANGUAGE_COURSES} from '../content/idiomas.js';
+export const SEED_VERSION=5;
 const others=[['u-ana','ana.gomez@campus.test'],['u-bruno','bruno.diaz@campus.test'],['u-carla','carla.rios@campus.test'],['u-dario','dario.paz@campus.test'],['u-elena','elena.sosa@campus.test'],['u-fede','federico.luna@campus.test'],['u-helena','helena.mir@campus.test']];
 
 const day=86400000;
@@ -114,6 +115,21 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
  for(const id of datosIds)done('u-elena',id,id==='d-quiz'?100:id==='d-final'?100:null);
  for(const id of datosIds.slice(0,3))done('u-fede',id,id==='d-quiz'?50:null);
  done('u-ana','d-intro');
+ // Cursos de idiomas (misma fuente que supabase/seed/cursos_idiomas.sql), de otro docente.
+ const langCourses=[];
+ for(const lc of LANGUAGE_COURSES){
+   const cid='c-'+lc.key;let n=0;
+   langCourses.push({id:cid,owner_id:'u-idiomas',title:lc.title,summary:lc.summary,intro_body:lc.intro,category:lc.category,level:lc.level,hours:lc.hours,enrol_mode:'open',created_at:ago(70),sequential:true,step_lock:true,passing_score:60,module_order:lc.units.map(u=>u.name),unit_dates:{}});
+   for(const u of lc.units)u.activities.forEach((a,pos)=>{
+     const id=cid+'-'+(++n),row={...A({id,module:u.name,kind:a.kind,title:a.title,body:a.body||''}),course_id:cid,position:pos,created_at:ago(70-n/100)};
+     if(a.kind==='cards')row.cards=a.cards;
+     if(a.items){answer_keys[id]=a.items.map(({correct,explanation})=>({correct,explanation}));const qs=a.items.map(({prompt,options})=>({prompt,options}));
+       if(a.kind==='exam'){exam_items[id]=qs;row.questions=null;row.question_count=qs.length}else{row.questions=qs;row.question_count=qs.length;if(a.kind==='exercise')row.exercise_mode='blanks'}}
+     activities.push(row);
+   });
+ }
+ // Dos personas de Ventas ya cursan Inglés inicial.
+ for(const [sid,k] of [['u-ana',6],['u-carla',3]]){enrolments.push({course_id:'c-en-a2',student_id:sid,enrolled_at:ago(12)});for(let i=1;i<=k;i++)done(sid,'c-en-a2-'+i,[3,4].includes(i)?80:null)}
  // Empresa de ejemplo con su responsable de RR. HH. y la nómina (incluye al alumno de la demo).
  const organizations=[{id:'o-andes',name:'Grupo Andes',created_at:ago(60)}];
  const org_admins=[{org_id:'o-andes',user_id:USERS.empresa.id}];
@@ -124,16 +140,18 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
  const dayOn=n=>new Date(Date.now()+n*day).toISOString().slice(0,10);
  const org_plans=[
    {id:'pl-ind',org_id:'o-andes',name:'Inducción 2027',description:'Formación inicial para toda la empresa.',due_on:dayOn(20),all_members:true,areas:[],roles:[],emails:[],created_at:ago(30),updated_at:ago(30)},
-   {id:'pl-ven',org_id:'o-andes',name:'Planificación comercial',description:'Para el equipo de Ventas.',due_on:dayOn(-3),all_members:false,areas:['Ventas'],roles:[],emails:[],created_at:ago(25),updated_at:ago(25)}];
- const org_plan_courses=[{plan_id:'pl-ind',course_id:C,position:1},{plan_id:'pl-ven',course_id:C,position:1}];
+   {id:'pl-ven',org_id:'o-andes',name:'Planificación comercial',description:'Para el equipo de Ventas.',due_on:dayOn(-3),all_members:false,areas:['Ventas'],roles:[],emails:[],created_at:ago(25),updated_at:ago(25)},
+   {id:'pl-ing',org_id:'o-andes',name:'Inglés para Ventas',description:'Inglés inicial y luego intermedio para quienes atienden clientes del exterior.',due_on:dayOn(60),all_members:false,areas:['Ventas'],roles:[],emails:[],created_at:ago(12),updated_at:ago(12)}];
+ const org_plan_courses=[{plan_id:'pl-ind',course_id:C,position:1},{plan_id:'pl-ven',course_id:C,position:1},{plan_id:'pl-ing',course_id:'c-en-a2',position:1},{plan_id:'pl-ing',course_id:'c-en-b1',position:2}];
  // Comisiones del curso de ejemplo.
  const course_groups=[{id:'g-man',course_id:C,name:'Comisión mañana',created_at:ago(30)},{id:'g-noc',course_id:C,name:'Comisión noche',created_at:ago(30)}];
  const group_members=[['u-ana','g-man'],['u-bruno','g-man'],['u-carla','g-noc'],['u-dario','g-noc']].map(([student_id,group_id])=>({course_id:C,student_id,group_id}));
  return {
    seed_version:SEED_VERSION,organizations,org_admins,org_members,org_plans,org_plan_courses,course_groups,group_members,course_keys:{[D]:'DATOS'},
    courses:[
-     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,step_lock:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},enrol_mode:'open',cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf'},
-     {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción con clave. En la demo, la clave es DATOS.',enrol_mode:'key',created_at:ago(60),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}
+     {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,step_lock:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},enrol_mode:'open',cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf',category:'Gestión',level:'Inicial',hours:8},
+     {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción con clave. En la demo, la clave es DATOS.',enrol_mode:'key',created_at:ago(60),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{},category:'Tecnología',level:'Inicial',hours:6},
+     ...langCourses
    ],
    teachers:[{user_id:T}],
    course_visits:[{course_id:D,student_id:'u-elena',last_seen:ago(4)},{course_id:D,student_id:'u-fede',last_seen:ago(3)},{course_id:D,student_id:'u-ana',last_seen:ago(6)},{course_id:C,student_id:S,last_seen:ago(0)},{course_id:C,student_id:'u-ana',last_seen:ago(1)},{course_id:C,student_id:'u-bruno',last_seen:ago(12)},{course_id:C,student_id:'u-carla',last_seen:ago(2)}],
@@ -142,6 +160,6 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
    notifications:[
      {id:'n1',user_id:T,course_id:C,activity_id:'a-task',student_id:'u-carla',kind:'submission',title:'Nueva entrega para corregir: Tu primer plan',body:'Carla Ríos · Planificación de un proyecto · con archivo adjunto',created_at:ago(1),read_at:null},
      {id:'n2',user_id:T,course_id:C,activity_id:'a-task',student_id:'u-ana',kind:'submission',title:'Nueva entrega para corregir: Tu primer plan',body:'Ana Gómez · Planificación de un proyecto',created_at:ago(2),read_at:ago(2)}],
-   extraUsers:Object.fromEntries(others)
+   extraUsers:Object.fromEntries([...others,['u-idiomas','idiomas@campus.test']])
  };
 }
