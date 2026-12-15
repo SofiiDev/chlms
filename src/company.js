@@ -16,7 +16,7 @@ const CELL={
  done:['Aprobado','approved'],progress:['En curso','progress'],start:['Sin empezar','neutral'],
  pending:['No inscripto','warn'],noaccount:['Sin cuenta','neutral']
 };
-let state={tab:'Avance',q:'',area:'',role:'',status:'',limit:PAGE,plan:null,rosterQ:'',rosterLimit:PAGE};
+let state={tab:'Avance',q:'',area:'',role:'',status:'',limit:PAGE,plan:null,rosterQ:'',rosterLimit:PAGE,sel:new Set(),editing:null};
 let lastOrg=null;
 
 /** Empresas que administra el usuario (vacío si no administra ninguna o la migración 019 no está aplicada). */
@@ -226,6 +226,11 @@ function planDetail(ctx,plan){
  nav.append(btn('← Todos los planes',()=>{state.plan=null;redraw()},'co-link'));
  const actions=el('div',null,'co-actions');
  actions.append(btn('✎ Editar',()=>{state.plan='edit:'+plan.id;redraw()}),
+   btn('❏ Duplicar',async()=>{
+     const id=await read(db.rpc('org_save_plan',{oid:org.id,pid:null,plan_name:('Copia de '+plan.name).slice(0,120),plan_description:plan.description,plan_due:plan.due_on,
+       plan_all:plan.all_members,plan_areas:plan.areas,plan_roles:plan.roles,plan_emails:plan.emails,course_ids:plan.courses}));
+     state.plan='edit:'+id;await reload();message('Plan duplicado: cambiale el nombre, la fecha o a quién se asigna.');
+   }),
    btn('🎓 Inscribir pendientes',async()=>{const n=await read(db.rpc('org_plan_enrol',{pid:plan.id}));await reload();message(n?plural(n,'inscripción nueva','inscripciones nuevas')+'.':'No había nadie con cuenta pendiente de inscribir.')}),
    btn('⬇ CSV',()=>{
      const lines=[['Nombre','Correo','Sector','Puesto',...plan.courses.map(courseTitle),'Completó el plan']];
@@ -432,35 +437,183 @@ function bulkImport(ctx){
  card.append(tools,ta,preview);return card;
 }
 
+// Campo de texto con sugerencias (sectores o puestos existentes).
+function suggestInput(label,value,options,{type='text',required=false,max=80}={}){
+ const i=el('input');i.type=type;i.value=value||'';i.maxLength=max;i.required=required;i.setAttribute('aria-label',label);i.placeholder=label;
+ if(options?.length){const id='dl-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const o of options){const op=el('option');op.value=o;dl.append(op)}i.setAttribute('list',id);i._list=dl}
+ return i;
+}
+const withList=i=>i._list?[i,i._list]:[i];
+
+function memberForm(ctx,p,onDone){
+ const {db,org,people}=ctx,areas=distinct(people,'area'),roles=distinct(people,'role');
+ const f=el('form',null,'co-member-form');
+ const mail=suggestInput('Correo',p?.email,null,{type:'email',required:true,max:200});
+ const name=suggestInput('Nombre y apellido',p&&p.name!==p.email.split('@')[0]?p.name:'',null,{max:100});
+ const area=suggestInput('Sector',p?.area,areas),role=suggestInput('Puesto',p?.role,roles);
+ const save=el('button',p?'Guardar':'➕ Agregar','primary');save.type='submit';
+ const actions=el('div',null,'co-actions');actions.append(save);
+ if(p)actions.append(btn('Cancelar',()=>onDone(false)));
+ f.append(...withList(mail),...withList(name),...withList(area),...withList(role),actions);
+ f.onsubmit=async e=>{
+   e.preventDefault();save.disabled=true;
+   try{
+     const v={email:mail.value.trim().toLowerCase(),name:name.value.trim(),area:area.value.trim(),role:role.value.trim()};
+     if(!isMail(v.email))throw new Error('Escribí un correo válido.');
+     if(p)await read(db.rpc('org_update_member',{oid:org.id,old_email:p.email,new_email:v.email,member_name:v.name,member_area:v.area,member_role:v.role}));
+     else{
+       if(people.some(x=>x.email===v.email))throw new Error('Esa persona ya está en la nómina: editala desde la lista.');
+       const res=await read(db.rpc('org_add_members',{oid:org.id,rows:[v]}));
+       if(res?.[0]?.status==='full')throw new Error('La empresa ya tiene 5000 empleados cargados.');
+     }
+     await onDone(true,v);
+   }catch(err){message(err.message)}finally{save.disabled=false}
+ };
+ return f;
+}
+
 function rosterTab(ctx){
  const {db,org,people,reload,redraw}=ctx,wrap=el('div',null,'co-pane');
- wrap.append(bulkImport(ctx));
+ state.sel=new Set([...(state.sel||[])].filter(e=>people.some(p=>p.email===e)));
+ // Alta individual
+ const add=el('div',null,'co-card');
+ add.append(el('h3','➕ Agregar una persona'),memberForm(ctx,null,async(ok,v)=>{if(ok){await reload();message((v.name||v.email)+' se agregó a la nómina.')}}));
+ // Carga masiva (plegable)
+ const bulk=el('details',null,'co-fold');bulk.open=!people.length;
+ bulk.append(el('summary','📥 Carga masiva desde CSV o Excel'),bulkImport(ctx));
+ wrap.append(add,bulk);
+
  const q=state.rosterQ.trim().toLowerCase();
  const list=people.filter(p=>!q||p.name.toLowerCase().includes(q)||p.email.includes(q)||p.area.toLowerCase().includes(q)||p.role.toLowerCase().includes(q));
+ const shown=list.slice(0,state.rosterLimit);
  const head=el('div',null,'co-pane-head');
  head.append(el('h3',plural(people.length,'persona en la nómina','personas en la nómina')),
    btn('⬇ Exportar nómina',()=>download('nomina-'+slug(org.name)+'.csv',csvText([['correo','nombre','sector','puesto','tiene cuenta'],...people.map(p=>[p.email,p.name,p.area,p.role,p.account?'Sí':'No'])]))));
  const bar=el('div',null,'co-filters');bar.append(search('Buscar en la nómina',state.rosterQ,v=>{state.rosterQ=v;state.rosterLimit=PAGE;redraw(true)}));
- const ul=el('ul',null,'co-roster');
- for(const p of list.slice(0,state.rosterLimit)){
-   const li=el('li'),who=el('div',null,'co-who');who.append(el('strong',p.name),el('small',p.email));
+
+ // Acciones en lote
+ const sel=state.sel,bulkBar=el('div',null,'co-bulk');bulkBar.setAttribute('role','region');bulkBar.setAttribute('aria-label','Acciones con las personas seleccionadas');
+ const paintBulk=()=>{
+   bulkBar.replaceChildren();bulkBar.hidden=!sel.size;if(!sel.size)return;
+   const emails=[...sel];
+   bulkBar.append(el('strong',plural(sel.size,'seleccionada','seleccionadas')));
+   for(const [field,label,opts] of [['area','Sector',distinct(people,'area')],['role','Puesto',distinct(people,'role')]]){
+     const g=el('div',null,'co-bulk-group'),inp=suggestInput('Nuevo '+label.toLowerCase(),'',opts);
+     g.append(...withList(inp),btn('Cambiar '+label.toLowerCase(),async()=>{
+       const n=await read(db.rpc('org_set_members_field',{oid:org.id,member_emails:emails,field,new_value:inp.value}));
+       sel.clear();await reload();message(label+(inp.value.trim()?' «'+inp.value.trim()+'»':' vacío')+' para '+plural(n,'persona','personas')+'.');
+     }));
+     bulkBar.append(g);
+   }
+   bulkBar.append(btn('🗑 Quitar de la nómina',async()=>{
+     if(!confirm('¿Quitar '+plural(sel.size,'persona','personas')+' de la nómina? Dejan de aparecer en este panel y en los planes; sus cuentas y cursos no cambian.'))return;
+     const n=await read(db.rpc('org_remove_members',{oid:org.id,member_emails:emails}));sel.clear();await reload();message(plural(n,'persona quitada','personas quitadas')+' de la nómina.');
+   },'co-danger'),btn('Deseleccionar',()=>{sel.clear();redraw()},'co-link'));
+ };
+
+ const ul=el('ul',null,'co-roster co-roster-edit');
+ const top=el('li',null,'co-roster-head'),all=el('input');all.type='checkbox';all.setAttribute('aria-label','Seleccionar todas las personas mostradas');
+ all.checked=shown.length>0&&shown.every(p=>sel.has(p.email));
+ all.onchange=()=>{for(const p of shown)all.checked?sel.add(p.email):sel.delete(p.email);redraw()};
+ top.append(all,el('span','Persona'),el('span','Sector y puesto'),el('span','Cuenta'),el('span',''));ul.append(top);
+ for(const p of shown){
+   const li=el('li');
+   if(state.editing===p.email){
+     li.className='co-editing';
+     li.append(memberForm(ctx,p,async(ok)=>{state.editing=null;if(ok){await reload();message('Datos guardados.')}else redraw()}));
+     ul.append(li);continue;
+   }
+   const ck=el('input');ck.type='checkbox';ck.checked=sel.has(p.email);ck.setAttribute('aria-label','Seleccionar a '+p.name);
+   ck.onchange=()=>{ck.checked?sel.add(p.email):sel.delete(p.email);all.checked=shown.every(x=>sel.has(x.email));paintBulk()};
+   const who=el('div',null,'co-who');who.append(el('strong',p.name),el('small',p.email));
    const where=el('div',null,'co-where');where.append(el('span',p.area||'—'),el('small',p.role||''));
+   const tools=el('div',null,'co-row-tools');
+   const ed=btn('✎',()=>{state.editing=p.email;redraw()},'co-remove ico-only');ed.setAttribute('aria-label','Editar a '+p.name);ed.title='Editar';
    const rm=btn('🗑',async()=>{
      if(!confirm('¿Quitar a '+p.name+' de la nómina? Deja de aparecer en este panel y en sus planes; su cuenta y sus cursos no cambian.'))return;
-     await read(db.rpc('org_remove_member',{oid:org.id,member_email:p.email}));await reload();message(p.name+' ya no está en la nómina.');
+     await read(db.rpc('org_remove_member',{oid:org.id,member_email:p.email}));sel.delete(p.email);await reload();message(p.name+' ya no está en la nómina.');
    },'co-remove ico-only');
    rm.setAttribute('aria-label','Quitar a '+p.name);rm.title='Quitar de la nómina';
-   li.append(who,where,p.account?chip('Con cuenta','approved'):chip('Sin cuenta','neutral'),rm);ul.append(li);
+   tools.append(ed,rm);
+   li.append(ck,who,where,p.account?chip('Con cuenta','approved'):chip('Sin cuenta','neutral'),tools);ul.append(li);
  }
  if(!list.length)ul.append(el('li','Nadie coincide con la búsqueda.','muted'));
- wrap.append(head,bar,ul);
- const m=more(Math.min(state.rosterLimit,list.length),list.length,()=>{state.rosterLimit+=PAGE;redraw()});if(m)wrap.append(m);
+ paintBulk();
+ wrap.append(head,bar,bulkBar,ul);
+ const m=more(shown.length,list.length,()=>{state.rosterLimit+=PAGE;redraw()});if(m)wrap.append(m);
+ return wrap;
+}
+
+// ---------- Empresa: datos, responsables, sectores y puestos ----------
+async function companyTab(ctx){
+ const {db,org,people,reload,refreshOrgs}=ctx,wrap=el('div',null,'co-pane co-settings');
+ const section=(title,hint,...nodes)=>{const c=el('section',null,'co-card');c.append(el('h3',title));if(hint)c.append(el('p',hint,'muted'));c.append(...nodes);return c};
+ // Datos
+ const name=el('input');name.value=org.name;name.maxLength=120;name.setAttribute('aria-label','Nombre de la empresa');
+ const nameRow=el('div',null,'co-inline');
+ nameRow.append(name,btn('Guardar nombre',async()=>{await read(db.rpc('org_rename',{oid:org.id,new_name:name.value}));message('Nombre actualizado.');await refreshOrgs()},'primary'));
+ wrap.append(section('🏢 Datos de la empresa',null,nameRow));
+
+ // Responsables
+ const admins=await read(db.rpc('org_admin_list',{oid:org.id}));
+ const ul=el('ul',null,'co-roster');
+ for(const a of admins){
+   const li=el('li',null,'co-simple'),who=el('div',null,'co-who');who.append(el('strong',a.email),el('small',a.is_me?'Vos':'Responsable'));
+   const rm=btn('🗑',async()=>{
+     if(!confirm(a.is_me?'¿Dejar de ser responsable de '+org.name+'? Vas a perder el acceso a este panel.':'¿Quitar a '+a.email+' como responsable?'))return;
+     await read(db.rpc('org_remove_admin',{oid:org.id,admin_id:a.user_id}));message('Responsable quitado.');
+     if(a.is_me)await refreshOrgs();else await reload();
+   },'co-remove ico-only');
+   rm.setAttribute('aria-label','Quitar a '+a.email+' como responsable');rm.disabled=admins.length<=1;rm.title=admins.length<=1?'La empresa necesita al menos un responsable':'Quitar responsable';
+   li.append(who,rm);ul.append(li);
+ }
+ const newAdmin=el('input');newAdmin.type='email';newAdmin.placeholder='correo@empresa.com';newAdmin.setAttribute('aria-label','Correo del nuevo responsable');
+ const addRow=el('div',null,'co-inline');
+ addRow.append(newAdmin,btn('➕ Sumar responsable',async()=>{
+   if(!isMail(newAdmin.value.trim()))throw new Error('Escribí un correo válido.');
+   await read(db.rpc('org_add_admin',{oid:org.id,admin_email:newAdmin.value.trim()}));await reload();message(newAdmin.value.trim()+' ahora es responsable.');
+ }));
+ wrap.append(section('👥 Responsables','Ven este panel y pueden editar todo. Tienen que tener cuenta en el campus.',ul,addRow));
+
+ // Sectores y puestos
+ const labels=(key,kind,title)=>{
+   const values=distinct(people,key),list=el('ul',null,'co-roster');
+   if(!values.length)list.append(el('li','Todavía no hay '+title.toLowerCase()+' cargados.','muted co-simple'));
+   for(const v of values){
+     const li=el('li',null,'co-simple co-label'),n=people.filter(p=>p[key]===v).length;
+     const inp=el('input');inp.value=v;inp.maxLength=80;inp.setAttribute('aria-label','Nombre de '+v);
+     const t=el('div',null,'co-row-tools');
+     const del=btn('🗑',async()=>{
+       if(!confirm('¿Borrar «'+v+'»? '+plural(n,'persona queda','personas quedan')+' sin '+(kind==='area'?'sector':'puesto')+' y se quita de los planes que lo usan.'))return;
+       await read(db.rpc('org_rename_label',{oid:org.id,kind,old_value:v,new_value:''}));await reload();message('«'+v+'» borrado.');
+     },'co-remove ico-only');
+     del.setAttribute('aria-label','Borrar '+v);
+     t.append(btn('Renombrar',async()=>{
+       const nv=inp.value.trim();if(!nv||nv===v)throw new Error('Escribí el nuevo nombre.');
+       await read(db.rpc('org_rename_label',{oid:org.id,kind,old_value:v,new_value:nv}));await reload();message('«'+v+'» ahora es «'+nv+'» en la nómina y los planes.');
+     }),del);
+     li.append(inp,el('small',plural(n,'persona','personas'),'muted'),t);list.append(li);
+   }
+   return section(title,'Renombrar o borrar cambia a todas las personas y los planes a la vez.',list);
+ };
+ const grid=el('div',null,'co-two');grid.append(labels('area','area','Sectores'),labels('role','role','Puestos'));wrap.append(grid);
+
+ // Eliminar
+ const confirmName=el('input');confirmName.placeholder=org.name;confirmName.setAttribute('aria-label','Escribí el nombre de la empresa para confirmar');
+ const delRow=el('div',null,'co-inline');
+ delRow.append(confirmName,btn('🗑 Eliminar empresa',async()=>{
+   if(confirmName.value.trim()!==org.name)throw new Error('Escribí el nombre exacto de la empresa para confirmar.');
+   if(!confirm('Esto borra la empresa, su nómina, responsables y planes. No se puede deshacer. ¿Seguir?'))return;
+   await read(db.rpc('org_delete',{oid:org.id,confirm_name:confirmName.value.trim()}));message('Empresa eliminada.');await refreshOrgs();
+ },'co-danger'));
+ const danger=section('⚠ Eliminar la empresa','Borra la nómina, los responsables y los planes. Las cuentas, inscripciones y el avance de cada persona en sus cursos se conservan.',delRow);
+ danger.classList.add('co-danger-zone');wrap.append(danger);
  return wrap;
 }
 
 // ---------- Panel ----------
-export async function companyPanel({db,orgs,org,onOrg,goLearning}){
- if(lastOrg!==org.id){state={...state,q:'',area:'',role:'',status:'',plan:null,limit:PAGE,rosterQ:'',rosterLimit:PAGE};lastOrg=org.id}
+export async function companyPanel({db,orgs,org,onOrg,goLearning,refreshOrgs=async()=>{}}){
+ if(lastOrg!==org.id){state={...state,q:'',area:'',role:'',status:'',plan:null,limit:PAGE,rosterQ:'',rosterLimit:PAGE,sel:new Set(),editing:null};lastOrg=org.id}
  const people=summarize(await read(db.rpc('org_report',{oid:org.id})));
  let plans=[],plansError=null,courseNames=new Map();
  for(const p of people)for(const c of p.courses)courseNames.set(c.id,c.title);
@@ -497,21 +650,21 @@ export async function companyPanel({db,orgs,org,onOrg,goLearning}){
 
  const tabs=el('div',null,'co-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Secciones del panel');
  const panel=el('div',null,'co-panel');panel.setAttribute('role','tabpanel');
- const reload=async()=>{const fresh=await companyPanel({db,orgs,org,onOrg,goLearning});s.replaceWith(fresh)};
- const ctx={db,org,people,plans,plansError,courseTitle,reload,redraw:null};
+ const reload=async()=>{const fresh=await companyPanel({db,orgs,org,onOrg,goLearning,refreshOrgs});s.replaceWith(fresh)};
+ const ctx={db,org,people,plans,plansError,courseTitle,reload,refreshOrgs,redraw:null};
  async function draw(keepFocus){
    const focused=keepFocus&&document.activeElement?.type==='search'?document.activeElement.getAttribute('aria-label'):null;
    const pos=focused?document.activeElement.selectionStart:0;
    for(const b of tabs.children){const on=b.dataset.tab===state.tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
-   const view=state.tab==='Avance'?progressTab(people,org,draw):state.tab==='Planes'?await plansTab(ctx):state.tab==='Cursos'?coursesTab(people):rosterTab(ctx);
+   const view=state.tab==='Avance'?progressTab(people,org,draw):state.tab==='Planes'?await plansTab(ctx):state.tab==='Cursos'?coursesTab(people):state.tab==='Nómina'?rosterTab(ctx):await companyTab(ctx);
    panel.replaceChildren(await view);
    if(focused){const i=panel.querySelector('input[aria-label="'+focused+'"]');if(i){i.focus();i.setSelectionRange(pos,pos)}}
  }
  ctx.redraw=k=>draw(k).catch(e=>message(e.message));
- for(const [t,icon,n] of [['Avance','👥',people.length],['Planes','☰',plans.length],['Cursos','🎓',new Set(enrol.map(c=>c.id)).size],['Nómina','✎',null]]){
+ for(const [t,icon,n] of [['Avance','👥',people.length],['Planes','☰',plans.length],['Cursos','🎓',new Set(enrol.map(c=>c.id)).size],['Nómina','✎',null],['Empresa','🏢',null]]){
    const b=el('button',icon+' '+t,'co-tab');b.type='button';b.setAttribute('role','tab');b.dataset.tab=t;
    if(n)b.append(el('span',String(n),'co-tab-n'));
-   b.onclick=()=>{state.tab=t;if(t!=='Planes')state.plan=null;ctx.redraw()};tabs.append(b);
+   b.onclick=()=>{state.tab=t;if(t!=='Planes')state.plan=null;state.editing=null;ctx.redraw()};tabs.append(b);
  }
  tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const bs=[...tabs.children],i=bs.findIndex(b=>b.dataset.tab===state.tab);
    const n=bs[(i+(e.key==='ArrowRight'?1:bs.length-1))%bs.length];state.tab=n.dataset.tab;ctx.redraw();setTimeout(()=>tabs.querySelector('[aria-selected=true]')?.focus(),50)};

@@ -69,7 +69,7 @@ let companyOrgs=null,companyOrg=null,showCompany=true;
 function companyButton(){return companyOrgs?.length&&!testCourse?btn('🏢 Panel de la empresa',()=>{showCompany=true;return render()},'co-back'):null}
 async function companyHome(){
  const org=companyOrgs.find(o=>o.id===companyOrg)||companyOrgs[0];
- return companyPanel({db:mainDb,orgs:companyOrgs,org,onOrg:id=>{companyOrg=id;return render()},goLearning:()=>{showCompany=false;showStudentHome=null;return render()}});
+ return companyPanel({db:mainDb,orgs:companyOrgs,org,onOrg:id=>{companyOrg=id;return render()},goLearning:()=>{showCompany=false;showStudentHome=null;return render()},refreshOrgs:()=>{companyOrgs=null;return render()}});
 }
 function changeCourse(id,asStudent=false,activity=null){
  if(id!==testCourse)skipLocks=false;

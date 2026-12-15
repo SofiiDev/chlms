@@ -204,6 +204,23 @@ Correr `021_company_plans.sql` después de la 019 y la 020. Agrega lo siguiente:
   - Desde el detalle se puede inscribir a los pendientes, descargar el CSV y editar o eliminar el plan. Al eliminarlo se conserva el avance de cada persona.
 - **Seguridad:** todo pasa por funciones que verifican que quien llama sea responsable de la empresa. Un plan solo puede usar cursos con inscripción abierta o dictados por el propio responsable; los cursos cerrados o con clave de otros docentes quedan afuera.
 
+## Administración completa del panel de empresa (migración 022)
+
+Correr `022_company_crud.sql` después de la 021. Agrega lo siguiente:
+
+- **Nómina:**
+  - Alta de una persona con un formulario corto; los sectores y puestos existentes aparecen como sugerencias.
+  - Edición en la misma fila de todos los datos, también el correo. Si cambia el correo, los planes que la elegían por nombre se actualizan.
+  - Selección múltiple para cambiar el sector o el puesto, o para quitar personas en lote.
+  - La carga masiva quedó plegada debajo del alta.
+- **Pestaña Empresa:**
+  - Renombrar la empresa.
+  - Sumar responsables por correo (tienen que tener cuenta en el campus) y quitarlos. Siempre queda al menos uno.
+  - Renombrar o borrar un sector o puesto en todas las personas y planes a la vez.
+  - Eliminar la empresa escribiendo su nombre para confirmar. Se borran la nómina, los responsables y los planes; las cuentas, inscripciones y el avance de cada persona se conservan.
+- **Planes:** botón **Duplicar**, que crea una copia y abre su edición.
+- Crear empresas sigue siendo tarea del operador del campus (sección «Plataforma empresa»), para que nadie pueda armarse una empresa y ver el avance de correos ajenos.
+
 ## Inscripción, grupos y rúbricas (migración 020)
 
 Funciones de gestión al estilo Moodle. Ejecutá `supabase/migrations/020_enrolment_groups_rubrics.sql` en el editor SQL. Usa la extensión `pgcrypto`, que Supabase trae instalada. En el aula, el docente las encuentra en la configuración del curso, en **Participantes, inscripción y grupos**.

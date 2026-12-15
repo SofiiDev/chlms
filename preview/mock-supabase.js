@@ -260,10 +260,66 @@ const rpc={
    data.org_plans=data.org_plans.filter(x=>x.id!==pid);data.org_plan_courses=data.org_plan_courses.filter(x=>x.plan_id!==pid);save();return ok(null);
  },
  claim_org_plans(){return ok(0)},
- org_remove_member({oid,member_email}){
-   if(!manages(oid))return fail('No administrás esta empresa');
-   data.org_members=data.org_members.filter(m=>!(m.org_id===oid&&m.email===String(member_email).trim().toLowerCase()));save();return ok(null);
+ // Migración 022: administración completa.
+ org_rename({oid,new_name}){
+   if(!manages(oid))return fail('No administrás esta empresa');const n=String(new_name||'').trim();
+   if(!n||n.length>120)return fail('El nombre debe tener entre 1 y 120 caracteres');
+   data.organizations.find(o=>o.id===oid).name=n;save();return ok(null);
  },
+ org_delete({oid,confirm_name}){
+   if(!manages(oid))return fail('No administrás esta empresa');const o=data.organizations.find(o=>o.id===oid);
+   if(String(confirm_name||'').trim()!==o.name)return fail('Escribí el nombre exacto de la empresa para confirmar');
+   const plans=(data.org_plans||[]).filter(p=>p.org_id===oid).map(p=>p.id);
+   data.organizations=data.organizations.filter(x=>x.id!==oid);data.org_admins=data.org_admins.filter(a=>a.org_id!==oid);
+   data.org_members=data.org_members.filter(m=>m.org_id!==oid);data.org_plans=(data.org_plans||[]).filter(p=>p.org_id!==oid);
+   data.org_plan_courses=(data.org_plan_courses||[]).filter(x=>!plans.includes(x.plan_id));save();return ok(null);
+ },
+ org_admin_list({oid}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   const mail=id=>Object.values(USERS).find(u=>u.id===id)?.email||data.extraUsers?.[id]||'(cuenta sin correo)';
+   return ok(data.org_admins.filter(a=>a.org_id===oid).map(a=>({user_id:a.user_id,email:mail(a.user_id),is_me:a.user_id===uid()})));
+ },
+ org_add_admin({oid,admin_email}){
+   if(!manages(oid))return fail('No administrás esta empresa');const e=String(admin_email||'').trim().toLowerCase();
+   const id=Object.values(USERS).find(u=>u.email===e)?.id||Object.entries(data.extraUsers||{}).find(([,m])=>m===e)?.[0];
+   if(!id)return fail('No hay ninguna cuenta del campus con ese correo: pedile que se registre primero');
+   if(!data.org_admins.some(a=>a.org_id===oid&&a.user_id===id))data.org_admins.push({org_id:oid,user_id:id});save();return ok(null);
+ },
+ org_remove_admin({oid,admin_id}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   if(data.org_admins.filter(a=>a.org_id===oid).length<=1)return fail('La empresa tiene que tener al menos un responsable');
+   data.org_admins=data.org_admins.filter(a=>!(a.org_id===oid&&a.user_id===admin_id));save();return ok(null);
+ },
+ org_update_member({oid,old_email,new_email,member_name,member_area,member_role}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   const a=String(old_email).trim().toLowerCase(),b=String(new_email).trim().toLowerCase();
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b))return fail('Correo inválido: '+b);
+   if(a!==b&&data.org_members.some(m=>m.org_id===oid&&m.email===b))return fail('Ya hay otra persona con el correo '+b);
+   const m=data.org_members.find(m=>m.org_id===oid&&m.email===a);if(!m)return fail('Esa persona ya no está en la nómina');
+   Object.assign(m,{email:b,full_name:String(member_name||'').trim(),area:String(member_area||'').trim(),role_title:String(member_role||'').trim()});
+   if(a!==b)for(const p of (data.org_plans||[]).filter(p=>p.org_id===oid))p.emails=p.emails.map(e=>e===a?b:e);
+   save();return ok(null);
+ },
+ org_remove_members({oid,member_emails}){
+   if(!manages(oid))return fail('No administrás esta empresa');const mails=(member_emails||[]).map(e=>String(e).trim().toLowerCase());
+   const before=data.org_members.length;data.org_members=data.org_members.filter(m=>!(m.org_id===oid&&mails.includes(m.email)));
+   for(const p of (data.org_plans||[]).filter(p=>p.org_id===oid))p.emails=p.emails.filter(e=>!mails.includes(e));
+   save();return ok(before-data.org_members.length);
+ },
+ org_set_members_field({oid,member_emails,field,new_value}){
+   if(!manages(oid))return fail('No administrás esta empresa');if(!['area','role'].includes(field))return fail('Campo inválido');
+   const k=field==='area'?'area':'role_title',v=String(new_value||'').trim().slice(0,80);let n=0;
+   for(const m of data.org_members)if(m.org_id===oid&&member_emails.includes(m.email)){m[k]=v;n++}
+   save();return ok(n);
+ },
+ org_rename_label({oid,kind,old_value,new_value}){
+   if(!manages(oid))return fail('No administrás esta empresa');if(!['area','role'].includes(kind))return fail('Tipo inválido');
+   const o=String(old_value||'').trim(),v=String(new_value||'').trim().slice(0,80),k=kind==='area'?'area':'role_title',pk=kind==='area'?'areas':'roles';let n=0;
+   for(const m of data.org_members)if(m.org_id===oid&&m[k]===o){m[k]=v;n++}
+   for(const p of (data.org_plans||[]).filter(p=>p.org_id===oid&&p[pk].includes(o)))p[pk]=[...new Set(p[pk].map(x=>x===o?v:x).filter(Boolean))];
+   save();return ok(n);
+ },
+ org_remove_member({oid,member_email}){const r=rpc.org_remove_members({oid,member_emails:[member_email]});return r.error?r:ok(null)},
  evaluate_answers({aid,answers,display_name}){return rpc.evaluate_test({aid,responses:answers,display_name})},
  publish_test({cid,unit_name,heading,instructions,mode,items}){
    if(!teaches(cid))return fail('Permiso inválido');

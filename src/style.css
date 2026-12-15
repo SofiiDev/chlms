@@ -1277,3 +1277,43 @@ button.rb-opt:hover{border-color:var(--line-strong,#a9bcae)}
 .co-opt input,.co-mode input{width:18px;height:18px;min-height:0;flex:0 0 18px;margin:0;padding:0;accent-color:var(--brand,#1a413e)}
 .company label.co-opt,.company label.co-mode{display:flex;grid-template-columns:none;width:auto}
 .co-opt>span>span{overflow-wrap:anywhere}
+/* Panel empresa: edición */
+.co-member-form{border:0;padding:0;margin:0;max-width:none;background:none;box-shadow:none;display:grid;grid-template-columns:2fr 2fr 1.4fr 1.4fr auto;gap:8px;align-items:center}
+.co-member-form .co-actions{margin:0;flex-wrap:nowrap}
+.co-editing{display:block!important;padding:10px!important;background:#f7faf4}
+.co-fold{padding:0!important;border:1px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:none}
+.co-fold>summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.co-fold>.co-card{border:0;margin:0;border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r)}
+.co-fold>.co-card>h3{display:none}
+.co-roster-edit li{grid-template-columns:auto minmax(0,2fr) minmax(0,1.4fr) auto auto}
+.co-roster-head{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:#f7f8f4;min-height:0!important}
+.co-roster input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--brand,#1a413e)}
+.co-row-tools{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.co-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid #cfe1c5;background:#f1f8ec;border-radius:var(--r);position:sticky;top:8px;z-index:2}
+.co-bulk[hidden]{display:none}
+.co-bulk-group{display:flex;gap:6px;align-items:center}
+.co-bulk-group input{width:150px}
+.co-link{background:none;border:0;text-decoration:underline;box-shadow:none}
+.co-danger{color:#a3291f;border-color:#e7b9b3}
+.co-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.co-inline input{flex:1 1 220px;min-width:0}
+.co-settings .co-card{margin-bottom:12px}
+.co-simple{grid-template-columns:minmax(0,1fr) auto!important}
+.co-label{grid-template-columns:minmax(0,1fr) auto auto!important}
+.co-label input{min-height:38px!important;padding:6px 10px}
+.co-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.co-two .co-card{margin:0}
+.co-danger-zone{border-color:#f0d9a8;background:#fffaf0}
+@media(max-width:760px){
+ .co-member-form{grid-template-columns:1fr 1fr}
+ .co-member-form .co-actions{grid-column:1/-1}
+ .co-two{grid-template-columns:1fr}
+ .co-roster-edit li{grid-template-columns:auto minmax(0,1fr) auto}
+ .co-roster-edit li .co-where,.co-roster-edit li>.status-chip,.co-roster-head>span:nth-child(n+3){display:none}
+ .co-bulk-group{flex:1 1 100%}.co-bulk-group input{flex:1;width:auto}
+}
+@media(max-width:520px){.co-member-form{grid-template-columns:1fr 1fr;gap:6px}.co-member-form>input[type=email],.co-member-form>input:nth-of-type(2){grid-column:1/-1}.co-add-card{padding:10px}}
+.co-settings section.co-card{display:block}
+.co-two{align-items:start}
+.co-two .co-roster{max-height:340px;overflow:auto}
+.company .co-form{max-width:none}
