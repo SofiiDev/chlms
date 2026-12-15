@@ -1,9 +1,11 @@
 // Datos de ejemplo para la vista previa.
 export const USERS={
  docente:{id:'u-docente',email:'docente@campus.test'},
- alumno:{id:'u-alumno',email:'alumno@campus.test'}
+ alumno:{id:'u-alumno',email:'alumno@campus.test'},
+ empresa:{id:'u-empresa',email:'rrhh@campus.test'}
 };
-const others=[['u-ana','ana.gomez@campus.test'],['u-bruno','bruno.diaz@campus.test'],['u-carla','carla.rios@campus.test'],['u-dario','dario.paz@campus.test']];
+export const SEED_VERSION=2;
+const others=[['u-ana','ana.gomez@campus.test'],['u-bruno','bruno.diaz@campus.test'],['u-carla','carla.rios@campus.test'],['u-dario','dario.paz@campus.test'],['u-elena','elena.sosa@campus.test'],['u-fede','federico.luna@campus.test'],['u-helena','helena.mir@campus.test']];
 
 const day=86400000;
 const at=(days,hour=18)=>{const d=new Date(Date.now()+days*day);d.setHours(hour,0,0,0);return d.toISOString()};
@@ -63,7 +65,7 @@ export function seed(){
    'a-midterm':[{correct:1,explanation:'Primero se definen los objetivos.'},{correct:0,explanation:'Una dependencia impide empezar antes.'},{correct:2,explanation:'El plan se revisa de forma continua.'}],
    'a-exam':[{correct:1,explanation:'Después de ejecutar se controla el avance.'},{correct:0,explanation:'Un riesgo es un evento incierto.'}]
  };
- const students=[[S,USERS.alumno.email],...others];
+ const students=[[S,USERS.alumno.email],...others.slice(0,4)];
  const enrolments=students.map(([id],i)=>({course_id:C,student_id:id,enrolled_at:ago(30-i)}));
  const completions=[],submissions=[];
  const done=(sid,aid,score=null)=>completions.push({activity_id:aid,student_id:sid,score});
@@ -94,13 +96,39 @@ files[C+'/portada.svg']='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('
    {id:'e1',course_id:C,author_id:T,title:'Clase en vivo: dudas de la unidad 2',notes:'Por videollamada.',starts_at:at(3,19),private:false,created_at:ago(5)},
    {id:'e2',course_id:C,author_id:T,title:'Preparar examen final',notes:'',starts_at:at(9,10),private:true,created_at:ago(5)}
  ];
+ // Segundo curso (de otro docente): lo usan los empleados de la empresa de ejemplo.
+ const D='c-datos';
+ const B=(o,i)=>({...A({...o,id:o.id}),course_id:D,position:i,created_at:ago(50-i)});
+ const datos=[
+   B({id:'d-intro',module:'Unidad 1 · Datos',kind:'lesson',title:'¿Qué es un dato?',body:'Un dato es un registro de algo que pasó: una venta, una visita, una respuesta.\n\nEn este curso vas a aprender a ordenarlos y leerlos.'},0),
+   B({id:'d-tablas',module:'Unidad 1 · Datos',kind:'lesson',title:'Tablas y columnas',body:'Cada fila es un caso y cada columna, una característica de ese caso.'},1),
+   B({id:'d-quiz',module:'Unidad 1 · Datos',kind:'practice',title:'Autoevaluación',body:'Comprobá lo que aprendiste.',questions:[{prompt:'En una tabla, cada fila es…',options:['un caso','una columna','un gráfico']},{prompt:'Un promedio sirve para…',options:['resumir valores','ordenar texto','borrar datos']}]},2),
+   B({id:'d-graficos',module:'Unidad 2 · Gráficos',kind:'lesson',title:'Elegir un gráfico',body:'Barras para comparar, líneas para ver cambios en el tiempo.'},3),
+   B({id:'d-final',module:'Unidad 2 · Gráficos',kind:'practice',title:'Práctica final',body:'Elegí el gráfico adecuado.',questions:[{prompt:'Para ver ventas mes a mes conviene…',options:['un gráfico de líneas','una torta','una tabla vacía']}]},4)
+ ];
+ activities.push(...datos);
+ answer_keys['d-quiz']=[{correct:0,explanation:'Cada fila es un caso.'},{correct:0,explanation:'El promedio resume valores.'}];
+ answer_keys['d-final']=[{correct:0,explanation:'Las líneas muestran el cambio en el tiempo.'}];
+ const datosIds=datos.map(a=>a.id);
+ enrolments.push(...[['u-elena',45],['u-fede',20],['u-ana',15],['u-dario',26]].map(([id,n])=>({course_id:D,student_id:id,enrolled_at:ago(n)})));
+ for(const id of datosIds)done('u-elena',id,id==='d-quiz'?100:id==='d-final'?100:null);
+ for(const id of datosIds.slice(0,3))done('u-fede',id,id==='d-quiz'?50:null);
+ done('u-ana','d-intro');
+ // Empresa de ejemplo con su responsable de RR. HH. y la nómina (incluye al alumno de la demo).
+ const organizations=[{id:'o-andes',name:'Grupo Andes',created_at:ago(60)}];
+ const org_admins=[{org_id:'o-andes',user_id:USERS.empresa.id}];
+ const org_members=[['alumno@campus.test','Alumno de la demo','Marketing'],['ana.gomez@campus.test','Ana Gómez','Ventas'],['bruno.diaz@campus.test','Bruno Díaz','Operaciones'],
+   ['carla.rios@campus.test','Carla Ríos','Ventas'],['dario.paz@campus.test','Darío Paz','Operaciones'],['elena.sosa@campus.test','Elena Sosa','Recursos Humanos'],
+   ['federico.luna@campus.test','Federico Luna','Sistemas'],['helena.mir@campus.test','Helena Mir','Recursos Humanos'],['gaston.vera@campus.test','Gastón Vera','Logística']]
+   .map(([email,full_name,area],i)=>({org_id:'o-andes',email,full_name,area,added_at:ago(40-i)}));
  return {
+   seed_version:SEED_VERSION,organizations,org_admins,org_members,
    courses:[
      {id:C,owner_id:T,title:'Planificación de un proyecto',summary:'Aprendé a definir objetivos, armar un plan y cerrar con éxito. Curso de ejemplo de la vista previa.',created_at:ago(40),sequential:true,step_lock:true,passing_score:60,module_order:[],unit_dates:{'Unidad 3 · Cierre':at(10,9)},cover_path:C+'/portada.svg',intro_video:'jNQXAC9IVRw',intro_body:'En 4 semanas vas a aprender a planificar cualquier proyecto: objetivos, alcance, tareas, hitos y riesgos.\n\nEstá pensado para quienes coordinan equipos o proyectos personales y no tienen formación previa. Incluye ejercicios interactivos, una tarea con devolución y un examen final.',intro_file:C+'/programa.pdf',intro_file_name:'Programa del curso.pdf'},
      {id:'c-datos',owner_id:'u-otro',title:'Introducción al análisis de datos',summary:'Un curso del catálogo para probar la inscripción.',created_at:ago(60),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}
    ],
    teachers:[{user_id:T}],
-   course_visits:[{course_id:C,student_id:S,last_seen:ago(0)},{course_id:C,student_id:'u-ana',last_seen:ago(1)},{course_id:C,student_id:'u-bruno',last_seen:ago(12)},{course_id:C,student_id:'u-carla',last_seen:ago(2)}],
+   course_visits:[{course_id:D,student_id:'u-elena',last_seen:ago(4)},{course_id:D,student_id:'u-fede',last_seen:ago(3)},{course_id:D,student_id:'u-ana',last_seen:ago(6)},{course_id:C,student_id:S,last_seen:ago(0)},{course_id:C,student_id:'u-ana',last_seen:ago(1)},{course_id:C,student_id:'u-bruno',last_seen:ago(12)},{course_id:C,student_id:'u-carla',last_seen:ago(2)}],
    enrolments,activities,answer_keys,completions,submissions,posts,messages,calendar_events,files,exam_items,
    exam_attempts:[{activity_id:'a-midterm',student_id:'u-bruno',attempt_no:1,score:33,started_at:ago(1),deadline:new Date(Date.now()-day+300000).toISOString(),submitted_at:new Date(Date.now()-day+240000).toISOString(),incidents:4,log:[{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'pestaña'},{at:ago(1),kind:'copiar'},{at:ago(1),kind:'foco'}]}],
    notifications:[

@@ -1,10 +1,11 @@
 // Supabase simulado para la vista previa: base de datos en memoria (guardada en localStorage),
 // usuarios de prueba, funciones RPC y almacenamiento. NO se usa en producción.
-import {seed,USERS} from './seed.js';
+import {seed,USERS,SEED_VERSION} from './seed.js';
 
 const KEY='chlms-preview-db';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
-let data=load()||seed();
+let data=load();
+if(data?.seed_version!==SEED_VERSION)data=seed();
 for(const k of ['email_prefs','test_students','notifications','exam_attempts'])data[k]??=[];
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 save();
@@ -19,6 +20,7 @@ const ok=d=>({data:d,error:null});
 const fail=m=>({data:null,error:{message:m}});
 const now=()=>new Date().toISOString();
 const teaches=cid=>data.courses.some(c=>c.id===cid&&c.owner_id===uid());
+const manages=oid=>data.org_admins.some(a=>a.org_id===oid&&a.user_id===uid());
 const inCourse=cid=>teaches(cid)||data.enrolments.some(e=>e.course_id===cid&&e.student_id===uid());
 const listeners=[];
 function notify(row){
@@ -58,6 +60,9 @@ function visible(table,row){
    case 'email_prefs':return row.user_id===uid();
    case 'course_visits':return row.student_id===uid()||teaches(row.course_id);
    case 'certificates':return row.student_id===uid()||teaches(row.course_id);
+   case 'org_admins':return row.user_id===uid();
+   case 'organizations':return manages(row.id);
+   case 'org_members':return manages(row.org_id);
    case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
    default:return true;
  }
@@ -134,6 +139,44 @@ function mockGrade(q,k,r){
  return [r===k.correct,name(r)];
 }
 const rpc={
+ // Plataforma empresa (migración 019).
+ org_report({oid}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   const ids=new Map([...Object.values(USERS).map(u=>[u.email,u.id]),...Object.entries(data.extraUsers||{}).map(([id,e])=>[e,id])]);
+   const published=a=>!a.available_at||Date.parse(a.available_at)<=Date.now();
+   const rows=[];
+   for(const m of data.org_members.filter(x=>x.org_id===oid)){
+     const sid=ids.get(m.email)||null,base={email:m.email,full_name:m.full_name,area:m.area,has_account:!!sid};
+     const enrol=sid?data.enrolments.filter(e=>e.student_id===sid):[];
+     if(!enrol.length){rows.push({...base,course_id:null,course_title:null,enrolled_at:null,total:0,done:0,average:null,approved:false,last_seen:null});continue}
+     for(const e of enrol){
+       const c=data.courses.find(x=>x.id===e.course_id);if(!c)continue;
+       const acts=data.activities.filter(a=>a.course_id===c.id&&published(a));
+       const sub=a=>data.submissions.find(s=>s.activity_id===a.id&&s.student_id===sid),com=a=>data.completions.find(k=>k.activity_id===a.id&&k.student_id===sid);
+       const done=acts.filter(a=>sub(a)||com(a)).length;
+       const scores=acts.filter(a=>['exercise','practice','exam','assignment'].includes(a.kind)).map(a=>sub(a)?.grade??com(a)?.score).filter(v=>v!=null);
+       const average=scores.length?Math.round(scores.reduce((x,y)=>x+y,0)/scores.length):null;
+       const pending=acts.some(a=>sub(a)&&sub(a).grade==null);
+       rows.push({...base,course_id:c.id,course_title:c.title,enrolled_at:e.enrolled_at,total:acts.length,done,average,
+         approved:acts.length>0&&done===acts.length&&!pending&&(average==null||average>=(c.passing_score??60)),
+         last_seen:data.course_visits.find(v=>v.course_id===c.id&&v.student_id===sid)?.last_seen||null});
+     }
+   }
+   return ok(rows.sort((a,b)=>a.full_name.localeCompare(b.full_name)||(a.course_title||'').localeCompare(b.course_title||'')));
+ },
+ org_add_member({oid,member_email,member_name='',member_area=''}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   const email=String(member_email).trim().toLowerCase();
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return fail('Correo inválido: '+email);
+   const old=data.org_members.find(m=>m.org_id===oid&&m.email===email);
+   if(old){if(member_name.trim())old.full_name=member_name.trim();if(member_area.trim())old.area=member_area.trim()}
+   else data.org_members.push({org_id:oid,email,full_name:member_name.trim(),area:member_area.trim(),added_at:now()});
+   save();return ok(null);
+ },
+ org_remove_member({oid,member_email}){
+   if(!manages(oid))return fail('No administrás esta empresa');
+   data.org_members=data.org_members.filter(m=>!(m.org_id===oid&&m.email===String(member_email).trim().toLowerCase()));save();return ok(null);
+ },
  evaluate_answers({aid,answers,display_name}){return rpc.evaluate_test({aid,responses:answers,display_name})},
  publish_test({cid,unit_name,heading,instructions,mode,items}){
    if(!teaches(cid))return fail('Permiso inválido');

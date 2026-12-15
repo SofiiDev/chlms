@@ -15,6 +15,7 @@ import {startNotifications,stopNotifications} from './notifications.js';
 import {icon} from './icons.js';
 import {answerField,questionPaths,evaluate} from './questions.js';
 import {importPanel} from './importer.js';
+import {companyAccess,companyPanel} from './company.js';
 import {renderBlocks,blockPaths,driveViewer,readInline} from './blocks.js';
 import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
 const certCode=new URLSearchParams(location.search).get('cert');
@@ -31,6 +32,13 @@ let editing=null;
 let fitOutline=null;addEventListener('resize',()=>fitOutline?.());
 
 let showStudentHome=null,studentTab='Mis cursos';
+// Plataforma empresa: empresas que administra el usuario y si se muestra su panel en lugar del aprendizaje.
+let companyOrgs=null,companyOrg=null,showCompany=true;
+function companyButton(){return companyOrgs?.length&&!testCourse?btn('🏢 Panel de la empresa',()=>{showCompany=true;return render()},'co-back'):null}
+async function companyHome(){
+ const org=companyOrgs.find(o=>o.id===companyOrg)||companyOrgs[0];
+ return companyPanel({db:mainDb,orgs:companyOrgs,org,onOrg:id=>{companyOrg=id;return render()},goLearning:()=>{showCompany=false;showStudentHome=null;return render()}});
+}
 function changeCourse(id,asStudent=false,activity=null){
  if(id!==testCourse)skipLocks=false;
  previewSession=asStudent?{completed:new Set(),scores:new Map(),answers:new Map(),posts:[],events:[]}:null;
@@ -257,8 +265,10 @@ async function catalog(){
      initial:studentTab,onTab:name=>{studentTab=name},
      open:(id,activity)=>changeCourse(id,false,activity),
      showCatalog:()=>{showStudentHome=false;return changeCourse(null)}});
+   const toCompany=companyButton();if(toCompany)panel.prepend(toCompany);
    return testCourse?box(modeRibbon(),panel):panel;
  }
+ const toCompany=companyButton();if(toCompany)s.prepend(toCompany);
  s.prepend(btn('← Mi aprendizaje',()=>{showStudentHome=true;studentTab='Mis cursos';return changeCourse(null)}));
  if(!testCourse&&!teachers.length)setMode('student');
  if(!testCourse&&teachers.length)s.append(fold('Crear un curso',courseForm()),fold('Importar un curso armado en el Diseñador',importPanel(db,id=>changeCourse(id))));
@@ -894,7 +904,9 @@ async function render(){
  const n=++version;logout.hidden=!user;
  if(!courseId)setMode(testCourse?'test':'');
  try{
-   const screen=certCode?await verifyView(mainDb,certCode):!user?login():courseId?await classroom(courseId):await catalog();
+   if(user&&companyOrgs===null)companyOrgs=await companyAccess(mainDb,user);
+   const company=user&&!courseId&&!testCourse&&showCompany&&companyOrgs?.length;
+   const screen=certCode?await verifyView(mainDb,certCode):!user?login():courseId?await classroom(courseId):company?await companyHome():await catalog();
    if(n===version)app.replaceChildren(screen);
  }catch(e){
    if(n===version){app.replaceChildren(testCourse?btn('Volver a vista docente',exitTestStudent):btn('Volver al campus',()=>changeCourse(null)));message(e.message)}
@@ -908,7 +920,7 @@ function openNotice(n){
 mainDb.auth.onAuthStateChange((event,session)=>{
  const next=session?.user,current=teacherUser||user;
  if(event==='INITIAL_SESSION'||next?.id!==current?.id){
-   leaveTest();showStudentHome=null;studentTab='Mis cursos';user=next;courseId=null;previewSession=null;setTimeout(render,0);
+   leaveTest();showStudentHome=null;studentTab='Mis cursos';companyOrgs=null;companyOrg=null;showCompany=true;user=next;courseId=null;previewSession=null;setTimeout(render,0);
    if(user)startNotifications(mainDb,user,openNotice);else stopNotifications();
  }
 });

@@ -3,12 +3,12 @@ import {resetPreview} from './mock-supabase.js';
 const role=new URLSearchParams(location.search).get('as')||'docente';
 const demo=location.pathname.startsWith('/demo');
 const SVG='http://www.w3.org/2000/svg';
-const PATHS={teacher:['M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5'],student:['M22 10 12 5 2 10l10 5 10-5z','M6 12v5c3 3 9 3 12 0v-5'],reset:['M3 12a9 9 0 1 0 3-6.7L3 8','M3 3v5h5'],back:['M19 12H5M11 19l-7-7 7-7']};
+const PATHS={teacher:['M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5'],student:['M22 10 12 5 2 10l10 5 10-5z','M6 12v5c3 3 9 3 12 0v-5'],reset:['M3 12a9 9 0 1 0 3-6.7L3 8','M3 3v5h5'],back:['M19 12H5M11 19l-7-7 7-7'],building:['M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h3a1 1 0 0 1 1 1v11M2 21h20M8 7h4M8 11h4M8 15h4']};
 function ico(name){const s=document.createElementNS(SVG,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.classList.add('pb-ico');for(const d of PATHS[name]){const p=document.createElementNS(SVG,'path');p.setAttribute('d',d);s.append(p)}return s}
 const bar=document.createElement('div');bar.className='preview-bar';bar.setAttribute('role','region');bar.setAttribute('aria-label','Controles de la demo');
 const title=document.createElement('strong');title.textContent=demo?'Demo':'Vista previa';bar.append(title);
 if(demo){const back=document.createElement('a');back.href='/';back.append(ico('back'),'Presentación');bar.append(back)}
-for(const [k,t,i] of [['docente','Docente','teacher'],['alumno','Alumno','student']]){
+for(const [k,t,i] of [['docente','Docente','teacher'],['alumno','Alumno','student'],['empresa','Empresa','building']]){
  const b=document.createElement('button');b.type='button';b.append(ico(i),t);b.setAttribute('aria-pressed',String(role===k));
  b.onclick=()=>{location.search='?as='+k};bar.append(b);
 }

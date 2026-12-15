@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cheap LMS · Tu campus virtual propio, sin licencias por alumno</title>
-<meta name="description" content="Cheap LMS es un campus virtual liviano para academias, docentes y empresas: cursos por unidades, videos protegidos, exámenes, certificados y seguimiento. Probá las demos de docente y alumno.">
+<meta name="description" content="Cheap LMS es un campus virtual liviano para academias, docentes y empresas: cursos por unidades, videos protegidos, exámenes, certificados y seguimiento. Probá las demos de docente, alumno y empresa.">
 <script>
 // Enlaces viejos de verificación de certificados (/?cert=…) y enlaces de confirmación de Supabase van al campus.
 {const q=new URLSearchParams(location.search);if(q.has('cert')||q.has('code')||q.has('error_description')||/access_token|type=/.test(location.hash))location.replace('/campus/'+location.search+location.hash)}
@@ -365,29 +365,31 @@ footer a{font-weight:600}
  <div class="products">
   <article class="prod"><span class="tag">Disponible</span><h3><svg class="ico" aria-hidden="true"><use href="#i-student"/></svg> Plataforma alumno</h3><p>Panel personal con cursos, avance, calificaciones, certificados y logros. Aprende desde el celular o la computadora.</p><a class="btn" href="/demo/?as=alumno">Probar demo</a></article>
   <article class="prod feature"><span class="tag">Disponible</span><h3><svg class="ico" aria-hidden="true"><use href="#i-teacher"/></svg> Plataforma docente</h3><p>Crea y edita cursos, evalúa, corrige y sigue a cada alumno. Incluye el Diseñador de cursos y el asistente con IA.</p><a class="btn primary" href="/demo/?as=docente">Probar demo</a></article>
-  <article class="prod"><span class="tag soon">Próximamente</span><h3><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg> Plataforma empresa</h3><p>Tablero para Recursos Humanos: la formación de cada empleado y de cada área, cumplimiento y reportes.</p><a class="btn" href="#empresas">Ver qué incluye</a></article>
+  <article class="prod"><span class="tag">Disponible</span><h3><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg> Plataforma empresa</h3><p>Panel para Recursos Humanos: el avance de cada empleado y de cada curso, alertas de inactividad y reportes en planilla.</p><a class="btn" href="/demo/?as=empresa">Probar demo</a></article>
  </div>
 </div></section>
 
 <section id="empresas" class="dark"><div class="wrap biz">
  <div>
-  <span class="eyebrow">Próximamente · Plataforma empresa</span>
+  <span class="eyebrow">Plataforma empresa</span>
   <h2>La formación de tu equipo, en un tablero.</h2>
-  <p class="lead">Para Recursos Humanos y líderes de área: asignar cursos, saber quién los completó y demostrarlo en una auditoría.</p>
+  <p class="lead">Para Recursos Humanos y líderes de área: cargás la nómina y ves quién completó cada curso, quién está atrasado y quién todavía no empezó.</p>
   <ul class="check" style="color:#fff">
-   <li><div><b>Avance por área y por persona</b><small style="color:#b9bdd0">Quién completó, quién está atrasado y quién no empezó.</small></div></li>
-   <li><div><b>Cursos obligatorios y vencimientos</b><small style="color:#b9bdd0">Inducción, seguridad y normas con fecha límite y recordatorios.</small></div></li>
-   <li><div><b>Reportes y constancias</b><small style="color:#b9bdd0">Exportás el estado de la capacitación y los certificados de cada empleado.</small></div></li>
+   <li><div><b>Avance por persona y por curso</b><small style="color:#b9bdd0">Actividades hechas, promedio, aprobación y último ingreso, con filtros por área y estado.</small></div></li>
+   <li><div><b>Alertas de inactividad</b><small style="color:#b9bdd0">Quién no entra hace más de 10 días y quién todavía no creó su cuenta.</small></div></li>
+   <li><div><b>Nómina y reportes</b><small style="color:#b9bdd0">Cargás a tu equipo pegando una lista de correos y descargás el avance en una planilla para Excel.</small></div></li>
+   <li><div><b>Privacidad del empleado</b><small style="color:#b9bdd0">La empresa ve avance y resultados, nunca las respuestas, entregas ni mensajes.</small></div></li>
   </ul>
+  <a class="btn lime" href="/demo/?as=empresa" style="margin-top:8px"><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg> Abrir la demo empresa</a>
  </div>
  <div class="dash" aria-hidden="true">
-  <b>Formación del equipo · Diciembre</b>
-  <div class="k"><div><b>86 %</b>completó lo obligatorio</div><div><b>12</b>con cursos vencidos</div><div><b>214</b>certificados</div></div>
-  <div class="area"><span>Operaciones</span><div class="track"><span style="width:92%"></span></div><span>92 %</span></div>
-  <div class="area"><span>Ventas</span><div class="track"><span style="width:81%"></span></div><span>81 %</span></div>
-  <div class="area low"><span>Logística</span><div class="track"><span style="width:58%"></span></div><span>58 %</span></div>
-  <div class="area"><span>Administración</span><div class="track"><span style="width:88%"></span></div><span>88 %</span></div>
-  <small style="color:var(--muted)">Vista ilustrativa de la plataforma empresa.</small>
+  <b>Grupo Andes · Panel de la empresa</b>
+  <div class="k"><div><b>9</b>empleados en la nómina</div><div><b>43 %</b>avance medio</div><div><b>2</b>inactivos</div></div>
+  <div class="area"><span>Elena Sosa</span><div class="track"><span style="width:100%"></span></div><span>100 %</span></div>
+  <div class="area"><span>Carla Ríos</span><div class="track"><span style="width:80%"></span></div><span>80 %</span></div>
+  <div class="area"><span>Federico Luna</span><div class="track"><span style="width:60%"></span></div><span>60 %</span></div>
+  <div class="area low"><span>Bruno Díaz</span><div class="track"><span style="width:40%"></span></div><span>40 %</span></div>
+  <small style="color:var(--muted)">Datos de la demo empresa.</small>
  </div>
 </div></section>
 
@@ -399,16 +401,18 @@ footer a{font-weight:600}
   <details><summary>¿Hay que pagar por alumno?</summary><p>No. El costo es el del alojamiento y la base de datos que elijas, y con el plan gratuito alcanza para empezar.</p></details>
   <details><summary>¿Puedo subir mis videos?</summary><p>Sí, desde YouTube (también ocultos) o Google Drive. El campus los muestra con controles propios: no se pueden adelantar ni descargar.</p></details>
   <details><summary>¿Cómo paso mis cursos actuales?</summary><p>Con el Diseñador de cursos armás unidades, lecciones y exámenes, y los importás de una vez. También se puede cargar todo desde el editor del campus.</p></details>
+  <details><summary>¿Qué ve la empresa de cada empleado?</summary><p>Solo su avance en cada curso, el promedio, si aprobó y la fecha de su último ingreso. Las respuestas, entregas y mensajes quedan entre la persona y sus docentes.</p></details>
   <details><summary>¿Los exámenes son seguros?</summary><p>Las respuestas correctas se guardan en el servidor y nunca llegan al navegador del alumno. La corrección se hace en la base de datos y el examen registra cuando el alumno sale de la pestaña.</p></details>
  </div>
 </div></section>
 
 <section class="cta-end" style="background:#fff;border-top:1px solid var(--line)"><div class="wrap">
  <h2>Probalo ahora, sin registrarte.</h2>
- <p class="lead" style="margin-inline:auto">Entrá como docente para armar un curso o como alumno para cursarlo.</p>
+ <p class="lead" style="margin-inline:auto">Entrá como docente para armar un curso, como alumno para cursarlo o como empresa para seguir a tu equipo.</p>
  <div class="row">
   <a class="btn primary" href="/demo/?as=docente"><svg class="ico" aria-hidden="true"><use href="#i-teacher"/></svg> Demo docente</a>
   <a class="btn" href="/demo/?as=alumno"><svg class="ico" aria-hidden="true"><use href="#i-student"/></svg> Demo alumno</a>
+  <a class="btn" href="/demo/?as=empresa"><svg class="ico" aria-hidden="true"><use href="#i-building"/></svg> Demo empresa</a>
   <a class="btn lime" id="contact" href="#" hidden>Quiero mi campus</a>
  </div>
 </div></section>
@@ -419,6 +423,7 @@ footer a{font-weight:600}
  <a href="/campus/">Ingresar al campus</a>
  <a href="/demo/?as=docente">Demo docente</a>
  <a href="/demo/?as=alumno">Demo alumno</a>
+ <a href="/demo/?as=empresa">Demo empresa</a>
 </div></footer>
 
 <script>

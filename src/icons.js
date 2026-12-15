@@ -82,6 +82,10 @@ const UI={
  columns:{shapes:[R(3,4,18,16,2),P('M9 4v16M15 4v16')]},
  chevron:{shapes:[P('m9 6 6 6-6 6')]},
  divider:{shapes:[P('M4 12h16')]},
+ building:{shapes:[P('M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h3a1 1 0 0 1 1 1v11M2 21h20M8 7h4M8 11h4M8 15h4')]},
+ users:{shapes:[C(9,8,3.5),P('M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5')]},
+ search:{shapes:[C(11,11,7),P('M20 20l-4-4')]},
+ plus:{shapes:[P('M12 5v14M5 12h14')]},
 
  sprout:{shapes:[P('M12 21v-6C5 15 3 12 3 7c6 0 9 3 9 8zm0-3C12 6 16 3 21 3c0 6-3 9-9 9M7 21h10')]},
  compass:{shapes:[C(12,12,9.5),P('M17 7l-3 7-7 3 3-7z')]},

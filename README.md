@@ -165,6 +165,28 @@ Todas admiten una imagen en el enunciado y una explicación que se muestra al co
 
 Antes de usarlas, corré `supabase/migrations/018_question_types.sql`. La migración agrega `evaluate_answers` y amplía `split_items`. `evaluate_test` sigue funcionando para lo ya publicado. Sin la migración solo se guardan preguntas de opción única.
 
+## Plataforma empresa (migración 019)
+
+Una empresa ve el avance de su equipo en los cursos del campus. Ejecutá `supabase/migrations/019_organizations.sql` en el editor SQL. Después, el operador del campus da de alta cada empresa y a su responsable (la persona debe tener cuenta en el campus):
+
+```sql
+insert into public.organizations(name) values ('Nombre de la empresa') returning id;
+insert into public.org_admins(org_id,user_id)
+select '<id de la empresa>', id from auth.users where email = 'rrhh@empresa.com'
+on conflict do nothing;
+```
+
+Al iniciar sesión, el responsable entra directo al **Panel de la empresa**. Desde ahí también puede ir a su propio aprendizaje con «Mi aprendizaje».
+
+- **Empleados:** el avance de cada persona en cada curso, con actividades hechas, promedio, aprobación y último ingreso. Se puede filtrar por área y por estado: sin cuenta, sin cursos, en curso, inactivo (más de 10 días sin entrar) y completó.
+- **Cursos:** cuántos empleados hay inscriptos en cada curso, su avance medio y cuántos aprobaron.
+- **Nómina:** se cargan empleados pegando una línea por persona con `correo, nombre, área`. Cada persona aparece con su avance cuando se registra en el campus con ese mismo correo.
+- **Descargar CSV:** exporta la vista filtrada en una planilla para Excel (separada por punto y coma).
+
+La base de datos solo entrega a la empresa el avance, el promedio, la aprobación y el último ingreso, mediante la función `org_report`. Las respuestas, entregas y mensajes no se comparten. Conviene avisar a los empleados que su empresa ve ese avance.
+
+En la demo, el rol «Empresa» (`/demo/?as=empresa`) muestra la empresa de ejemplo «Grupo Andes».
+
 ## Sitio: presentación, campus y demos
 
 El sitio publicado tiene tres partes:
