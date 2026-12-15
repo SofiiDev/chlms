@@ -187,6 +187,25 @@ La base de datos solo entrega a la empresa el avance, el promedio, la aprobació
 
 En la demo, el rol «Empresa» (`/demo/?as=empresa`) muestra la empresa de ejemplo «Grupo Andes».
 
+## Inscripción, grupos y rúbricas (migración 020)
+
+Funciones de gestión al estilo Moodle. Ejecutá `supabase/migrations/020_enrolment_groups_rubrics.sql` en el editor SQL. Usa la extensión `pgcrypto`, que Supabase trae instalada. En el aula, el docente las encuentra en la configuración del curso, en **Participantes, inscripción y grupos**.
+
+- **Método de inscripción:** abierta (como hasta ahora), con clave o cerrada.
+  - La clave se guarda cifrada y nadie puede leerla, ni siquiera el docente: si se olvida, se pone otra.
+  - Después de 10 intentos fallidos en una hora, esa persona no puede volver a probar en ese curso hasta que pase la hora.
+  - En un curso cerrado inscribe solo el docente. El alumno de prueba siempre puede entrar al curso de su docente.
+- **Inscribir por correo:** se pegan varios correos a la vez. El resultado indica quién quedó inscripto, quién ya estaba y quién no tiene cuenta en el campus.
+- **Dar de baja:** la persona deja de ver el curso. Sus entregas y notas se conservan por si se la vuelve a inscribir.
+- **Grupos:** comisiones o equipos dentro del curso; cada estudiante está en un solo grupo. La libreta, la descarga CSV y la cola de corrección se filtran por grupo. Cada estudiante ve solo su propio grupo.
+- **Rúbricas:** en una tarea se cargan criterios con niveles y puntos (hasta 12 criterios y 6 niveles por criterio).
+  - El estudiante ve la rúbrica antes de entregar.
+  - Al corregir, el docente elige un nivel por criterio y la nota sobre 100 se calcula sola; se puede ajustar a mano.
+  - El estudiante ve los niveles obtenidos junto con la devolución.
+  - Si se cambia la rúbrica después de corregir, las correcciones anteriores conservan su nota.
+
+En la demo, el curso «Introducción al análisis de datos» pide la clave `DATOS`. El curso de ejemplo tiene dos comisiones y la tarea «Tu primer plan» tiene rúbrica.
+
 ## Sitio: presentación, campus y demos
 
 El sitio publicado tiene tres partes:

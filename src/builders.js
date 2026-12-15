@@ -7,6 +7,7 @@ import {drillEditor,exerciseMode} from './drill-editor.js';
 import {readable,unitOrder} from './progress.js';
 import {blockEditor,legacyBlocks,blocksText,newQuiz} from './blocks.js';
 import {QUIZ,toItem,fromItem} from './questions.js';
+import {rubricEditor,parseRubric} from './rubric.js';
 
 export const labels={lesson:'Lección',assignment:'Tarea',video:'Video',resource:'Material de Drive',exam:'Examen',practice:'Autoevaluación',exercise:'Ejercicio',cards:'Tarjetas'};
 export const symbols={lesson:'▤',assignment:'✎',video:'▷',resource:'▧',exam:'▦',practice:'◉',exercise:'◇',cards:'❏'};
@@ -152,6 +153,8 @@ function common(ctx,a,kind,{body='Contenido o consigna',bodyRequired=true,blocks
    const due=field('due_at','Fecha límite de entrega','datetime-local',localInput(a?.due_at),{required:false,hint:'Después de esta fecha no se aceptan entregas.'});
    if(kind==='any')due.dataset.only='assignment';
    fields.push(due);
+   const rubric=rubricEditor(a?.rubric);if(kind==='any')rubric.dataset.only='assignment';
+   fields.push(rubric);
  }
  if(kind==='exam')fields.push(examFields(a));
  fields.push(scheduleField(a));
@@ -164,6 +167,8 @@ async function rowFrom(ctx,v,kind,a,blocks){
  const out={module:v.module.trim(),title:v.title.trim(),body:v.body??'',available_at:toIso(v.available_at),attachments:blocks?[]:await attachmentsFrom(ctx,v,a)};
  if(blocks){out.blocks=await blocks.value();out.body=blocksText(out.blocks)||out.title}
  if(kind==='assignment'||kind==='exam')out.due_at=toIso(v.due_at);
+ // La rúbrica (migración 020) solo se envía si hay una o si la tarea ya tenía la columna.
+ if(kind==='assignment'&&'rubric' in v){const r=parseRubric(v.rubric);if(r||(a&&'rubric' in a))out.rubric=r}
  if(kind==='exam'){
    out.time_limit=v.time_limit?Number(v.time_limit):null;out.max_incidents=Number(v.max_incidents||0);
    out.shuffle_items=!!v.shuffle_items;out.require_fullscreen=!!v.require_fullscreen;
@@ -196,7 +201,7 @@ export function activityForm(ctx,a){
    try{
      if(a){await read(ctx.db.from('activities').update(row).eq('id',a.id));message('Cambios guardados.');return ctx.done(a.id)}
      return await insert(ctx,{...row,kind:k});
-   }catch(e){if(/blocks/.test(e.message||''))throw Error('Para guardar lecciones por bloques, corré la migración 016_lesson_blocks.sql en Supabase.');throw e}
+   }catch(e){if(/rubric/.test(e.message||''))throw Error('Para guardar rúbricas, corré la migración 020_enrolment_groups_rubrics.sql en Supabase.');if(/blocks/.test(e.message||''))throw Error('Para guardar lecciones por bloques, corré la migración 016_lesson_blocks.sql en Supabase.');throw e}
  });
 }
 

@@ -4,6 +4,8 @@ import {el,box,card,fold,btn,field,form,read,dateTime,signed,fileName,message} f
 import {gradable,standing,statusText,unitOrder} from './progress.js';
 import {labels} from './builders.js';
 import {showCertificate,verifyLink} from './certificate.js';
+import {courseGroups} from './participants.js';
+import {rubricPicker,rubricTable} from './rubric.js';
 
 async function all(make){
  const out=[];
@@ -122,6 +124,9 @@ async function loadBook(ctx){
 async function teacherBook(ctx){
  const {db,course,items}=ctx,pass=course.passing_score??60;
  const {roster,completions,submissions,attempts,visits,names,students,rec,rows}=await loadBook(ctx);
+ const {groups,member}=await courseGroups(db,course.id);
+ let groupId='';
+ const inGroup=id=>!groupId||(groupId==='none'?!member.has(id):member.get(id)===groupId);
  const pending=submissions.filter(s=>s.grade==null);
  const finished=rows.filter(r=>r.st.units.length&&r.st.units.every(u=>u.status==='approved')).length;
  const avgs=rows.map(r=>r.st.overall).filter(x=>x!=null);
@@ -141,7 +146,12 @@ async function teacherBook(ctx){
  const search=el('input');search.type='search';search.placeholder='Buscar estudiante…';search.setAttribute('aria-label','Buscar estudiante');
  search.oninput=()=>{query=search.value.toLowerCase();drawTable()};
  const toggle=btn('Ver detalle por actividad',()=>{detail=!detail;toggle.textContent=detail?'Ver resumen por unidad':'Ver detalle por actividad';drawTable()});
- tools.append(search,toggle,btn('Descargar CSV',()=>csv(course,units,graded,rows)));
+ if(groups.length){
+   const sel=el('select');sel.setAttribute('aria-label','Filtrar por grupo');
+   for(const [v,t] of [['','Todos los grupos'],...groups.map(g=>[g.id,g.name]),['none','Sin grupo']]){const o=el('option',t);o.value=v;sel.append(o)}
+   sel.onchange=()=>{groupId=sel.value;drawTable();drawQueue()};tools.append(sel);
+ }
+ tools.append(search,toggle,btn('Descargar CSV',()=>csv(course,units,graded,rows.filter(r=>inGroup(r.id)))));
  const scroller=el('div',null,'book-scroll');
  function drawTable(){
    const t=el('table',null,'gradebook'),thead=el('thead'),tbody=el('tbody'),h1=el('tr'),h2=el('tr');
@@ -154,10 +164,12 @@ async function teacherBook(ctx){
    }
    h1.append(el('th','Final'),el('th','Estado'));h2.append(el('th',''),el('th',''));
    thead.append(h1,h2);
-   for(const r of rows.filter(r=>r.name.toLowerCase().includes(query))){
+   for(const r of rows.filter(r=>r.name.toLowerCase().includes(query)&&inGroup(r.id))){
      const tr=el('tr'),who=el('th');
      const name=el('span',r.name,'student-name');
-     who.append(name);tr.append(who);
+     who.append(name);
+     const g=groups.find(x=>x.id===member.get(r.id));if(g)who.append(el('small',g.name,'group-tag'));
+     tr.append(who);
      for(const u of r.st.units){
        if(detail)for(const a of graded.filter(x=>x.module===u.name)){
          const td=el('td');td.dataset.label=a.title;
@@ -191,7 +203,7 @@ async function teacherBook(ctx){
    for(const [k,t] of [['pending','Por corregir ('+pending.length+')'],['done','Corregidas'],['all','Todas']]){
      const b=el('button',t);b.type='button';b.setAttribute('aria-pressed',String(mode===k));b.onclick=()=>{mode=k;drawQueue()};filter.append(b);
    }
-   const list=submissions.filter(s=>mode==='all'||(mode==='pending')===(s.grade==null));
+   const list=submissions.filter(s=>(mode==='all'||(mode==='pending')===(s.grade==null))&&inGroup(s.student_id));
    queue.replaceChildren();
    if(!list.length)queue.append(el('p',mode==='pending'?'¡Nada pendiente! Todas las entregas están corregidas.':'No hay entregas.','muted'));
    for(const s of list)queue.append(gradeCard(ctx,s,names.get(s.student_id)||s.student_name,files.get(s.file_path),pass));
@@ -212,8 +224,13 @@ function gradeCard(ctx,s,name,fileUrl,pass){
  const grade=field('grade','Puntaje sobre 100','number',s.grade,{min:0,max:100});
  for(const n of [100,pass,40]){const b=el('button',String(n),'chip-button');b.type='button';b.onclick=()=>{grade.querySelector('input').value=n};quick.append(b)}
  grade.append(quick);
- const f=form('',[grade,field('feedback','Devolución para el estudiante','textarea',s.feedback,{required:false,placeholder:'Qué estuvo bien, qué mejorar y cómo seguir…'})],s.grade==null?'Guardar corrección':'Actualizar corrección',async v=>{
-   await read(ctx.db.from('submissions').update({grade:Number(v.grade),feedback:v.feedback}).eq('activity_id',s.activity_id).eq('student_id',s.student_id));
+ const rubric=ctx.items.find(x=>x.id===s.activity_id)?.rubric;
+ const picker=rubric?.length?rubricPicker(rubric,s.rubric_scores,n=>{grade.querySelector('input').value=n}):null;
+ const parts=picker?[el('span','Rúbrica','bx-field-label'),picker.node,grade]:[grade];
+ const f=form('',[...parts,field('feedback','Devolución para el estudiante','textarea',s.feedback,{required:false,placeholder:'Qué estuvo bien, qué mejorar y cómo seguir…'})],s.grade==null?'Guardar corrección':'Actualizar corrección',async v=>{
+   const row={grade:Number(v.grade),feedback:v.feedback};
+   if(picker&&picker.scores.some(x=>x!=null))row.rubric_scores=picker.scores;
+   await read(ctx.db.from('submissions').update(row).eq('activity_id',s.activity_id).eq('student_id',s.student_id));
    message('Corrección guardada para '+name+'.');await ctx.refresh();
  });
  c.append(fold(s.grade==null?'Corregir':'Nota: '+s.grade+' / 100 · '+(s.feedback?'con devolución':'sin devolución'),f,s.grade==null));

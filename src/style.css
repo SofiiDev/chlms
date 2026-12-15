@@ -1154,3 +1154,35 @@ form,.card,details,.outline,.reader,.kpi,.grid .course-tile{border-color:var(--l
 .co-course>.status-chip{justify-self:end}@media(max-width:700px){.co-course>.status-chip{justify-self:start}}
 .co-tools button,.co-add button,.co-back{min-height:44px}
 @media(max-width:700px){.co-stats{grid-template-columns:1fr 1fr;gap:8px}.co-stat{padding:12px 14px}.co-stat strong{font-size:1.6rem}}
+
+/* Participantes, inscripción y grupos */
+.participants{display:grid;gap:18px}
+.pt-block{display:grid;gap:10px;justify-items:start;padding:16px 0;border-top:1px solid var(--line)}.pt-block:first-child{border-top:none;padding-top:4px}
+.pt-block h3{margin:0}.pt-block p{margin:0}.pt-block textarea,.pt-block label{width:100%}
+.pt-modes{display:grid;gap:8px;width:100%}.pt-modes .option{align-items:flex-start;min-height:44px}.pt-modes .option span{display:grid}.pt-modes small{color:var(--muted,#51675e)}
+.pt-inline{display:flex;flex-wrap:wrap;gap:8px;width:100%}.pt-inline input{flex:1 1 220px;min-height:44px}
+.pt-groups,.pt-people{list-style:none;margin:0;padding:0;display:grid;gap:8px;width:100%}
+.pt-groups li,.pt-people li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:var(--r,10px);padding:8px 8px 8px 14px}
+.pt-groups li>span{font-weight:650;margin-right:auto}
+.pt-tools{display:flex;flex-wrap:wrap;gap:8px}.pt-tools select{min-height:44px;max-width:100%}
+.pt-remove,.pt-block button{min-height:44px}
+.pt-ok{color:var(--ok,#1f6f5c);font-weight:600}.pt-warn{background:#fff6dd;border-left:4px solid #d9a521;color:#6f4a00;padding:10px 14px;border-radius:6px}
+.participants input[type=search]{width:100%;min-height:44px}
+.group-tag{display:block;font-size:.72rem;font-weight:700;color:#3d4378}
+.key-form{display:flex;flex-wrap:wrap;gap:8px;padding:0 22px 22px}.key-form input{flex:1 1 160px;min-height:44px}.key-form button{min-height:44px}
+/* Rúbricas */
+.rb-editor{display:grid;gap:8px;border:1px dashed var(--line-strong,#a9bcae);border-radius:var(--r-lg,14px);padding:14px}
+.rb-list{display:grid;gap:10px}
+.rb-criterion{border:1px solid var(--line);border-radius:var(--r,10px);padding:10px 12px;margin:0;display:grid;gap:6px;background:var(--surface,#fff)}
+.rb-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rb-top input{flex:1 1 200px;font-weight:650}
+.rb-level{display:grid;grid-template-columns:minmax(0,1fr) 80px auto 44px;gap:6px;align-items:center}.rb-level input{min-width:0}
+.rb-tools{display:flex;flex-wrap:wrap;gap:8px}.rb-tools button,.rb-editor .link-button{min-height:44px}
+.rb-table{display:grid;gap:12px;margin:10px 0}
+.rb-row{display:grid;gap:6px}.rb-name{font-size:.92rem}
+.rb-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:6px}
+.rb-opt{display:grid;gap:2px;text-align:left;border:1px solid var(--line);border-radius:var(--r,10px);padding:8px 10px;background:var(--surface,#fff);font-weight:550;min-height:44px}
+.rb-opt small{color:var(--muted,#51675e);font-weight:500}
+.rb-opt.on{border-color:var(--brand,#1a413e);background:#e5f2da;box-shadow:inset 0 0 0 1px var(--brand,#1a413e)}
+button.rb-opt:hover{border-color:var(--line-strong,#a9bcae)}
+.rb-total{font-weight:650;margin:4px 0 0}
+@media(max-width:480px){.rb-level{grid-template-columns:minmax(0,1fr) 64px 44px}.rb-level>span{display:none}}

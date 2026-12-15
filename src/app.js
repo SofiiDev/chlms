@@ -16,6 +16,8 @@ import {icon} from './icons.js';
 import {answerField,questionPaths,evaluate} from './questions.js';
 import {importPanel} from './importer.js';
 import {companyAccess,companyPanel} from './company.js';
+import {participantsPanel} from './participants.js';
+import {rubricTable} from './rubric.js';
 import {renderBlocks,blockPaths,driveViewer,readInline} from './blocks.js';
 import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
 const certCode=new URLSearchParams(location.search).get('cert');
@@ -177,7 +179,7 @@ function courseSettings(course,items){
    },'danger-button'));
  danger.classList.add('danger-zone');
  const section=(key,label,child)=>{const f=fold(label,child);const s=f.querySelector('summary');s.classList.add('fold-with-icon');const i=el('span',null,'fold-icon');i.append(icon(key,{size:20}));s.prepend(i);return f};
- return box(section('course','Título y descripción del curso',courseForm(course)),section('rules','Reglas de avance',box(rules,danger)));
+ return box(section('course','Título y descripción del curso',courseForm(course)),section('users','Participantes, inscripción y grupos',participantsPanel(db,course,render)),section('rules','Reglas de avance',box(rules,danger)));
 }
 
 /* ---------- Alumno de prueba ---------- */
@@ -278,12 +280,30 @@ async function catalog(){
    if(!items.length){s.append(el('p',own?'Todavía no tenés cursos en tu aula.':'No hay cursos disponibles para inscribirse.','muted'));continue}
    const grid=el('div',null,'grid');
    for(const c of items){
-     const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
+     const tile=card();tile.classList.add('course-tile');grid.append(tile);
+     const gate=own||c.id===testCourse?'open':c.enrol_mode||'open';
+     const info=box(el('small',c.owner_id===user.id?'Docente':mine.has(c.id)?'Estudiante':gate==='key'?'Inscripción con clave':gate==='closed'?'Inscripción cerrada':'Inscripción abierta'),el('h3',c.title),el('p',c.summary));
      const links=el('div',null,'course-actions');
-     const label=own?'Abrir aula':'Inscribirme';
+     const label=own?'Abrir aula':gate==='key'?'🔒 Inscribirme con clave':gate==='closed'?'🔒 Inscripción cerrada':'Inscribirme';
      const client=db;
+     // Curso con clave: se pide en la misma tarjeta y la valida el servidor.
+     function askKey(){
+       if(tile.querySelector('.key-form'))return tile.querySelector('.key-form input').focus();
+       const f=el('form',null,'key-form'),k=el('input'),go=el('button','Inscribirme');
+       k.type='password';k.autocomplete='off';k.maxLength=64;k.required=true;k.placeholder='Clave de inscripción';k.setAttribute('aria-label','Clave de inscripción de '+c.title);go.type='submit';
+       f.append(k,go);
+       f.onsubmit=e=>{e.preventDefault();action(async()=>{
+         const okKey=await read(client.rpc('enrol_with_key',{cid:c.id,k:k.value}));
+         if(!okKey){k.select();throw Error('La clave no es correcta. Pedísela a tu docente.')}
+         if(client!==db)return;
+         showStudentHome=true;studentTab='Mis cursos';message('Te inscribiste en «'+c.title+'».');await changeCourse(c.id);
+       },go)};
+       links.after(f);k.focus();
+     }
      async function enterCourse(){
        document.querySelector('.intro-dialog')?.close();
+       if(gate==='closed')throw Error('La inscripción a «'+c.title+'» está cerrada: pedile a tu docente que te inscriba con tu correo.');
+       if(gate==='key')return askKey();
        if(!own){
          const {error}=await client.from('enrolments').insert({course_id:c.id});
          if(error && error.code!=='23505')throw error;
@@ -296,7 +316,7 @@ async function catalog(){
      links.append(btn(label,enterCourse));
      links.append(btn('▶ Ver presentación',()=>showPresentation(c,btn(label,enterCourse,'primary'))));
      if(c.owner_id===user.id)links.append(btn('🧪 Probar como alumno',()=>startTestStudent(c),'test-button'));
-     const tile=card(cover(c),info,links);tile.classList.add('course-tile');grid.append(tile);
+     tile.append(cover(c),info,links);
    }
    s.append(grid);
  }
@@ -326,6 +346,7 @@ function submission(ctx,a,existing,files){
    const pass=course.passing_score??60;
    c.append(el('strong',existing.grade==null?'⏳ Pendiente de corrección':existing.grade+' / 100',existing.grade==null?'grade-badge pending':existing.grade>=pass?'grade-badge pass':'grade-badge fail'));
    if(existing.feedback)c.append(el('h4','Devolución del docente'),el('blockquote',existing.feedback,'feedback'));
+   if(a.rubric?.length&&existing.grade!=null&&Array.isArray(existing.rubric_scores))c.append(el('h4','Corrección con rúbrica'),rubricTable(a.rubric,existing.rubric_scores));
    return c;
  }
  if(a.due_at&&Date.parse(a.due_at)<Date.now())return card(el('strong','Entrega cerrada'),el('p','La fecha límite fue el '+dateTime(a.due_at)+'. Escribile a tu docente si necesitás una prórroga.','muted'));
@@ -346,7 +367,8 @@ function submission(ctx,a,existing,files){
    await render();
  });
  const due=a.due_at?el('p','Fecha de entrega: '+dateTime(a.due_at)+' ('+relative(a.due_at)+')','due-note'):null;
- return box(...(due?[due]:[]),f);
+ const rubric=a.rubric?.length?fold('Cómo se va a evaluar (rúbrica)',rubricTable(a.rubric)):null;
+ return box(...(due?[due]:[]),...(rubric?[rubric]:[]),f);
 }
 
 function attempt(ctx,a,saved,images,review){

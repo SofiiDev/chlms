@@ -6,7 +6,7 @@ const KEY='chlms-preview-db';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 let data=load();
 if(data?.seed_version!==SEED_VERSION)data=seed();
-for(const k of ['email_prefs','test_students','notifications','exam_attempts'])data[k]??=[];
+for(const k of ['email_prefs','test_students','notifications','exam_attempts','course_groups','group_members'])data[k]??=[];
 const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
 save();
 export function resetPreview(){localStorage.removeItem(KEY);localStorage.removeItem('mock-chlms-alumno-prueba');data=seed();save()}
@@ -34,7 +34,7 @@ function onSubmission(sub,old){
 }
 
 const defaults={
- courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',created_at:now(),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}),
+ courses:()=>({id:crypto.randomUUID(),owner_id:uid(),summary:'',enrol_mode:'open',created_at:now(),sequential:false,step_lock:true,passing_score:60,module_order:[],unit_dates:{}}),
  enrolments:()=>({student_id:uid(),enrolled_at:now()}),
  activities:()=>({id:crypto.randomUUID(),created_at:now(),module:'General',body:'',accepts_files:true,position:0,attachments:[],video_gate:true,time_limit:null,max_incidents:3,require_fullscreen:false,shuffle_items:true,lockdown:true,block_split:true,max_away_seconds:null,retakes:0,retake_only_failed:true}),
  notifications:()=>({id:crypto.randomUUID(),created_at:now(),read_at:null}),
@@ -44,7 +44,8 @@ const defaults={
  posts:()=>({id:crypto.randomUUID(),author_id:uid(),created_at:now(),pinned:false,parent_id:null}),
  calendar_events:()=>({id:crypto.randomUUID(),author_id:uid(),created_at:now(),notes:'',private:true}),
  messages:()=>({id:crypto.randomUUID(),sender_id:uid(),created_at:now(),read_at:null}),
- teachers:()=>({})
+ teachers:()=>({}),
+ course_groups:()=>({id:crypto.randomUUID(),created_at:now()})
 };
 // Reglas de lectura mínimas, equivalentes a las políticas RLS.
 function visible(table,row){
@@ -61,6 +62,8 @@ function visible(table,row){
    case 'course_visits':return row.student_id===uid()||teaches(row.course_id);
    case 'certificates':return row.student_id===uid()||teaches(row.course_id);
    case 'org_admins':return row.user_id===uid();
+   case 'course_groups':return teaches(row.course_id)||data.group_members.some(m=>m.group_id===row.id&&m.student_id===uid());
+   case 'group_members':return row.student_id===uid()||teaches(row.course_id);
    case 'organizations':return manages(row.id);
    case 'org_members':return manages(row.org_id);
    case 'exam_attempts':{const a=data.activities.find(x=>x.id===row.activity_id);return row.student_id===uid()||(a&&teaches(a.course_id))}
@@ -98,6 +101,8 @@ class Query{
      for(const r of this.rows){
        const row={...defaults[t](),...r};
        if(t==='submissions'&&data.submissions.some(s=>s.activity_id===row.activity_id&&s.student_id===row.student_id))return fail('Ya entregaste esta tarea.');
+       if(t==='enrolments'&&(data.courses.find(c=>c.id===row.course_id)?.enrol_mode||'open')!=='open'&&!data.test_students.some(x=>x.student_id===row.student_id&&x.course_id===row.course_id))return fail('new row violates row-level security policy for table "enrolments"');
+       if(t==='course_groups'&&!teaches(row.course_id))return fail('Permiso inválido');
        if(t==='enrolments'&&data.enrolments.some(e=>e.course_id===row.course_id&&e.student_id===row.student_id))return fail('Ya estás inscripto.');
        if(t==='completions'){if(data.completions.some(c=>c.activity_id===row.activity_id&&c.student_id===row.student_id))return fail('Ya estaba completada.')}
        data[t].push(row);out.push(row);
@@ -115,6 +120,7 @@ class Query{
      const gone=new Set(this.rowsOf().map(r=>r.id));
      data[t]=data[t].filter(r=>!gone.has(r.id)&&!(t==='posts'&&gone.has(r.parent_id)));
      if(t==='activities')for(const k of ['submissions','completions','exam_attempts'])data[k]=data[k].filter(r=>!gone.has(r.activity_id));
+     if(t==='course_groups')data.group_members=data.group_members.filter(m=>!gone.has(m.group_id));
      if(t==='courses')data.activities=data.activities.filter(a=>!gone.has(a.course_id));
      save();return ok(null);
    }
@@ -139,6 +145,34 @@ function mockGrade(q,k,r){
  return [r===k.correct,name(r)];
 }
 const rpc={
+ // Inscripción, bajas y grupos (migración 020). La clave se guarda aparte y no se devuelve nunca.
+ set_enrol_key({cid,new_key}){if(!teaches(cid))return fail('Solo el docente del curso puede cambiar la clave');const k=String(new_key||'').trim();if(k.length<4||k.length>64)return fail('La clave debe tener entre 4 y 64 caracteres');data.course_keys??={};data.course_keys[cid]=k;save();return ok(null)},
+ enrol_with_key({cid,k}){
+   const c=data.courses.find(x=>x.id===cid);if(!c||c.enrol_mode!=='key')return fail('Este curso no usa clave de inscripción');
+   if(teaches(cid))return fail('Sos docente de este curso');
+   if((data.course_keys?.[cid]||'')!==String(k||'').trim())return ok(false);
+   if(!data.enrolments.some(e=>e.course_id===cid&&e.student_id===uid()))data.enrolments.push({course_id:cid,student_id:uid(),enrolled_at:now()});
+   save();return ok(true);
+ },
+ teacher_enrol({cid,emails}){
+   if(!teaches(cid))return fail('Solo el docente del curso puede inscribir');
+   const ids=new Map([...Object.values(USERS).map(u=>[u.email,u.id]),...Object.entries(data.extraUsers||{}).map(([id,e])=>[e,id])]);
+   const out=[];
+   for(const raw of emails){const email=String(raw).trim().toLowerCase();if(!email)continue;const sid=ids.get(email);
+     if(!sid){out.push({email,status:'missing'});continue}
+     if(data.courses.find(c=>c.id===cid).owner_id===sid){out.push({email,status:'teacher'});continue}
+     if(data.enrolments.some(e=>e.course_id===cid&&e.student_id===sid)){out.push({email,status:'already'});continue}
+     data.enrolments.push({course_id:cid,student_id:sid,enrolled_at:now()});out.push({email,status:'added'});
+   }
+   save();return ok(out);
+ },
+ teacher_unenrol({cid,sid}){if(!teaches(cid))return fail('Solo el docente del curso puede dar de baja');data.group_members=data.group_members.filter(m=>!(m.course_id===cid&&m.student_id===sid));data.enrolments=data.enrolments.filter(e=>!(e.course_id===cid&&e.student_id===sid));save();return ok(null)},
+ set_student_group({cid,sid,gid}){
+   if(!teaches(cid))return fail('Solo el docente del curso puede armar los grupos');
+   data.group_members=data.group_members.filter(m=>!(m.course_id===cid&&m.student_id===sid));
+   if(gid){if(!data.course_groups.some(g=>g.id===gid&&g.course_id===cid))return fail('El grupo no es de este curso');data.group_members.push({course_id:cid,student_id:sid,group_id:gid})}
+   save();return ok(null);
+ },
  // Plataforma empresa (migración 019).
  org_report({oid}){
    if(!manages(oid))return fail('No administrás esta empresa');
