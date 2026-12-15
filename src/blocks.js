@@ -28,6 +28,55 @@ const MAX_DEPTH=3,MAX_BLOCKS=300;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const newBlock=t=>({id:uid(),t,...TYPES[t].make()});
 export const newQuiz=newBlock;
+/**
+ * Bloques que vienen de un archivo importado → bloques del editor.
+ * Se reconstruye cada bloque solo con los campos conocidos y con límites; las imágenes y archivos
+ * (que necesitan subirse) no se importan. Lanza un error claro si algo no es válido.
+ */
+export function sanitizeBlocks(raw,where='Contenido'){
+ if(raw==null)return [];
+ if(!Array.isArray(raw))throw Error(where+': el contenido tiene que ser una lista de bloques.');
+ let n=0;
+ const s=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+ const one=(b,depth)=>{
+   if(++n>MAX_BLOCKS)throw Error(where+': se admiten hasta '+MAX_BLOCKS+' bloques.');
+   if(!b||typeof b!=='object')return null;
+   const t=b.t;
+   switch(t){
+     case 'h':return {t,text:s(b.text,500),level:b.level===3?3:2};
+     case 'p':return {t,text:s(b.text,5000)};
+     case 'quote':return {t,text:s(b.text,2000)};
+     case 'note':return {t,text:s(b.text,2000),tone:TONES[b.tone]?b.tone:'info'};
+     case 'list':return {t,items:(Array.isArray(b.items)?b.items:[]).slice(0,60).map(x=>s(x,500)),ordered:!!b.ordered};
+     case 'hr':return {t};
+     case 'link':return {t,url:s(b.url,1000),label:s(b.label,200)};
+     case 'yt':{
+       const src=typeof b.vid==='string'&&/^[\w-]{11}$/.test(b.vid)?b.vid:null;
+       if(src)return {t,vid:src};
+       const r=parseResource(String(b.url||''));if(r.resource_provider!=='youtube')throw Error(where+': el video tiene que ser de YouTube.');
+       return {t,vid:r.resource_id};
+     }
+     case 'section':case 'toggle':case 'cols':{
+       if(depth>=MAX_DEPTH)throw Error(where+': hay secciones dentro de secciones demasiado profundas.');
+       const kids=(Array.isArray(b.kids)?b.kids:[]).slice(0,t==='cols'?3:1).map(k=>(Array.isArray(k)?k:[]).map(x=>one(x,depth+1)).filter(Boolean));
+       if(t==='cols'){while(kids.length<2)kids.push([]);return {t,kids}}
+       if(!kids.length)kids.push([]);
+       return {t,kids,title:s(b.title,160),label:s(b.label,60),icon:ICONS[b.icon]?b.icon:null,color:COLORS[b.color]?b.color:'teal'};
+     }
+     case 'q1':case 'qm':{
+       const options=(Array.isArray(b.options)?b.options:[]).slice(0,8).map(o=>({text:s(typeof o==='string'?o:o?.text,500),image:null}));
+       const correct=[...new Set((Array.isArray(b.correct)?b.correct:[b.correct]).filter(i=>Number.isInteger(i)&&i>=0&&i<options.length))];
+       return {t,prompt:s(b.prompt,2000),image:null,options,correct:t==='q1'?correct.slice(0,1):correct,explanation:s(b.explanation,2000)};
+     }
+     case 'qtf':return {t,prompt:s(b.prompt,2000),image:null,answer:b.answer!==false,explanation:s(b.explanation,2000)};
+     case 'qfill':return {t,prompt:s(b.prompt,2000)||'Completá la frase.',text:s(b.text,2000),image:null,explanation:s(b.explanation,2000)};
+     default:throw Error(where+': tipo de bloque no admitido ('+String(t).slice(0,20)+'). Las imágenes y archivos se agregan después desde el aula.');
+   }
+ };
+ const tree=raw.map(b=>one(b,0)).filter(Boolean);
+ walk(tree,b=>b.id=uid());
+ try{return clean(tree)}catch(e){throw Error(where+': '+e.message)}
+}
 /** Bloques que devuelve la IA → bloques del editor (solo tipos simples, con límites). */
 export function fromAI(raw){
  const out=[];

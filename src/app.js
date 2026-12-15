@@ -14,6 +14,7 @@ import {examRunner} from './exam.js';
 import {startNotifications,stopNotifications} from './notifications.js';
 import {icon} from './icons.js';
 import {answerField,questionPaths,evaluate} from './questions.js';
+import {importPanel} from './importer.js';
 import {renderBlocks,blockPaths,driveViewer,readInline} from './blocks.js';
 import {certificateCard,existingCertificate,showCertificate,verifyView} from './certificate.js';
 const certCode=new URLSearchParams(location.search).get('cert');
@@ -260,7 +261,7 @@ async function catalog(){
  }
  s.prepend(btn('← Mi aprendizaje',()=>{showStudentHome=true;studentTab='Mis cursos';return changeCourse(null)}));
  if(!testCourse&&!teachers.length)setMode('student');
- if(!testCourse&&teachers.length)s.append(fold('Crear un curso',courseForm()));
+ if(!testCourse&&teachers.length)s.append(fold('Crear un curso',courseForm()),fold('Importar un curso armado en el Diseñador',importPanel(db,id=>changeCourse(id))));
  for(const own of (testCourse?[false]:[true,false])){
    const items=courses.filter(c=>(c.owner_id===user.id||mine.has(c.id))===own);
    if(!own&&!testCourse)s.append(el('h2','Catálogo del campus'));

@@ -165,6 +165,32 @@ Todas admiten una imagen en el enunciado y una explicación que se muestra al co
 
 Antes de usarlas, corré `supabase/migrations/018_question_types.sql`. La migración agrega `evaluate_answers` y amplía `split_items`. `evaluate_test` sigue funcionando para lo ya publicado. Sin la migración solo se guardan preguntas de opción única.
 
+## Diseñador de cursos e importación
+
+`tools/disenador-de-cursos.html` es una página independiente (sin servidor ni claves) para armar un curso completo:
+
+- **Qué se arma:** datos del curso, unidades, lecciones con bloques y preguntas de repaso, videos, tareas, autoevaluaciones y exámenes, con tiempo y recuperatorios.
+- **Armar desde un índice:** escribís una línea por unidad y `- Tipo: título` por actividad.
+- **Exportar al campus:** copia un JSON con formato `cheap-lms-course` versión 1.
+
+En el campus, en **Mis cursos → «Importar un curso armado en el Diseñador»**, se pega o sube ese JSON. El campus muestra un resumen y crea el curso, las unidades y todas las actividades con las mismas funciones del editor. Las preguntas pasan por `publish_test`, así que las respuestas quedan protegidas.
+
+El archivo se valida campo por campo (`src/importer.js` y `sanitizeBlocks` en `src/blocks.js`):
+
+- Solo se aceptan tipos y campos conocidos, con límites de largo.
+- Los enlaces tienen que ser `https://` y los videos de YouTube o Drive.
+- Las imágenes y archivos no se importan: se suben después desde el aula.
+
+No requiere migraciones.
+
+## Sistema de diseño
+
+Al final de `src/style.css` hay variables únicas para color, bordes, radios y alturas (`--brand`, `--line`, `--r`, `--r-lg`…). Con ellas, botones, campos y tarjetas se ven igual en todas las pantallas:
+
+- **Botones:** principal en verde oscuro y secundario con borde. Sobre fondos oscuros, el principal es verde lima.
+- **Campos:** 44 px de alto, con el mismo radio y borde en formularios y en el editor.
+- **Tarjetas:** un solo radio y color de borde.
+
 ## Certificados (pestaña del docente)
 
 En el aula, el docente tiene la pestaña **Certificados** con lo siguiente:
